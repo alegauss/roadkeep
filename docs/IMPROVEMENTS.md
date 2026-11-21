@@ -124,6 +124,25 @@ agent can see what a prose file holds without reading it (L5). The payload joins
 `tests/test_payloads.py`'s promises in the same commit, and the editor reads it in a
 follow-up on RK1757's view.
 
+### §RK1759 brief crashes where the ledger declares no symptom
+
+Seen in cursarei on 2026-11-21: `roadkeep brief --block E --claim` and `roadkeep brief
+C53 --json` both died with `StopIteration` at `briefing.py:614`, `claim =
+self.deciding.share("symptom")`. The claim still went through, so the worker held a line
+it had no brief for, and `--json` crashes too because it also calls `stated()`.
+
+Cause: the RK1281 row prices the symptom a `--decides` line inherits, and
+`Budget.share()` is a bare `next()` over the shares. cursarei's ledger declares `symptom
+= false`, so the deciding budget has no symptom share and the generator runs dry.
+`share_of()` (budgeting.py:436) already returns `None` for an absent field.
+
+Fix: read the share through `share_of("symptom")` and print the row only when it is not
+`None` (no share means no inherited claim to price). Check the other `.share(` calls on
+`deciding` and `budget` for the same assumption. A regression test should brief a line
+in a project with `[ledger] symptom = false` and a declared decisions role, both plain
+and `--json`, and `--claim` should not move the marker when the brief that follows it
+fails.
+
 ## Block D — The gate
 
 ## Block E — Adoption
