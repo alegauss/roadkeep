@@ -1177,3 +1177,54 @@ def test_a_project_that_declared_no_criteria_is_offered_no_door(tmp_path, capsys
     root = project(tmp_path).root
     assert main(["-C", str(root), "brief", "RK1"]) == EXIT_OK
     assert "criterion add" not in capsys.readouterr().out
+
+
+# -- a ledger that declares no symptom (RK1759) -----------------------------------
+
+
+def _symptomless(tmp_path: Path) -> Path:
+    """cursarei's shape: a decisions role, and a ledger whose grammar carries no symptom."""
+    root = tmp_path
+    assert main(["-C", str(root), "init", "--prefix", "RK"]) == EXIT_OK
+    assert main(["-C", str(root), "declare", "decisions"]) == EXIT_OK
+    toml = root / "roadkeep.toml"
+    toml.write_text(
+        toml.read_text(encoding="utf-8") + "\n[ledger]\nsymptom = false\n", encoding="utf-8"
+    )
+    assert main(
+        [
+            "-C", str(root), "add", "--block", "A",
+            "--symptom", "a symptom plainly long enough to read",
+            "--why", "Because a line needs a reason.",
+        ]
+    ) == EXIT_OK
+    return root
+
+
+def test_brief_prices_no_inherited_claim_where_the_ledger_has_no_symptom(tmp_path, capsys):
+    """RK1759. Both registers died in a StopIteration: the decisions budget had no symptom
+    share, and the row pricing the claim a `--decides` line inherits read it with a bare
+    `next()`. No share is no claim to price, so the row is left out and the brief answers."""
+    root = _symptomless(tmp_path)
+    capsys.readouterr()
+    assert main(["-C", str(root), "brief", "RK1"]) == EXIT_OK
+    said = capsys.readouterr().out
+    assert "deciding why" in said and "deciding symptom" not in said
+    assert main(["-C", str(root), "brief", "RK1", "--json"]) == EXIT_OK
+    assert json.loads(capsys.readouterr().out)["id"] == "RK1"
+
+
+def test_a_claim_whose_brief_fails_hands_the_line_back(tmp_path, capsys, monkeypatch):
+    """RK1759. The marker had moved before the composition died, so the worker held a line it
+    had no brief for. Whatever breaks the brief now, the claim does not outlive it."""
+    from roadkeep.briefing import Brief
+
+    root = _symptomless(tmp_path)
+
+    def broken(self, config):
+        raise RuntimeError("a brief that cannot be composed")
+
+    monkeypatch.setattr(Brief, "stated", broken)
+    assert main(["-C", str(root), "brief", "RK1", "--claim"]) != EXIT_OK
+    assert "a brief that cannot be composed" in capsys.readouterr().err
+    assert "📋 **RK1**" in (root / "docs" / "ROADMAP.md").read_text(encoding="utf-8")

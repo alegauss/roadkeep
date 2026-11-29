@@ -31,8 +31,6 @@
 
 ## Block C — Query (consult without reading the file)
 
-- 📋 **RK1759** (deps: —) **brief crashes with StopIteration when the decisions role prices no symptom share** — brief is a task's documented first read, and --claim has already moved the marker by the time it dies. → §RK1759
-
 ## Block D — The gate
 
 ## Block E — Adoption

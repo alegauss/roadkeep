@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from roadkeep import attesting, claiming
 
+from roadkeep.authoring import set_status
 from roadkeep.backlog import Backlog, NotOpen, Stage, Standing, Whereabouts
 from roadkeep.capturing import debt
 from roadkeep.briefing import NothingToBrief, brief
@@ -553,7 +554,16 @@ def _brief(config: Config, args: argparse.Namespace) -> Result | int:
     # Both registers off the record (RK1170), and the last of the verbs that task measured:
     # `Brief` is the answer, and its two readings were 20 prints here and a builder in
     # `rendering.py` — one answer in two files, with neither of them where a brief is composed.
-    return Result(gathered.payload(config), gathered.stated(config))
+    try:
+        return Result(gathered.payload(config), gathered.stated(config))
+    except Exception:
+        # A claim with no brief is a line held by a worker that cannot start it (RK1759): seen
+        # in cursarei, where the marker had moved before the composition died. Handed back
+        # before the error propagates, so the failure is the whole answer and nothing is held.
+        change = None if gathered.claim is None else gathered.claim.change
+        if change is not None and change.changed:
+            set_status(config, change.entry.task.id, change.before)
+        raise
 
 
 def _show(config: Config, args: argparse.Namespace) -> Result | int:

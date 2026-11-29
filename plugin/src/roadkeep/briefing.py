@@ -611,8 +611,13 @@ class Brief:
             # refused for a field no flag on the call reaches — and the read that could have
             # said so beforehand priced the `why` and stopped. Printed only where it binds,
             # which is two numbers for one field being the fact worth seeing (RK1174).
-            claim = self.deciding.share("symptom")
-            if self.budget is not None and claim.allowed < self.budget.share("symptom").allowed:
+            #
+            # `share_of` and not `share` (RK1759): a ledger declaring `symptom = false` gives the
+            # decisions role no symptom share, so there is no inherited claim to price — and the
+            # bare `next()` behind `share` ended the whole brief in a StopIteration instead.
+            claim = self.deciding.share_of("symptom")
+            ours = None if self.budget is None else self.budget.share_of("symptom")
+            if claim is not None and ours is not None and claim.allowed < ours.allowed:
                 rows.append(
                     f"  deciding symptom {claim.taken} of {claim.allowed} there, inherited "
                     f"from this line's own claim — `--decides` does not write one, so "
