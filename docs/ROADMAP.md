@@ -26,7 +26,8 @@
 
 ## Block B — Authoring (insert, never hand-edit)
 
-- 📋 **RK1751** (deps: —) (from: urdido) **A task cannot move to another project: it is re-added there by hand and retired here, losing deps, pause and pointer** — Splitting a framework out of a repository carries its open lines with it, and fifteen hand-made moves drop the link a dep or a reader needs. → §RK1751
+- 📋 **RK1751** (deps: RK1760) **A task cannot move to another project: it is re-added there by hand and retired here, losing deps, pause and pointer** — Splitting a framework out of a repository carries its open lines with it, and fifteen hand-made moves drop the link a dep or a reader needs. → §RK1751
+- 📋 **RK1760** (deps: —) **An open line filed under the wrong block cannot be moved to another; only retire plus add re-files it** — Retire plus add spends an id, drops a correct section and breaks every dep on it, so a misfiled line stays put and later ships to the wrong ledger heading. → §RK1760
 
 ## Block C — Query (consult without reading the file)
 
@@ -54,7 +55,7 @@
 ## Block M — Codex integration (one engine, host-specific adapters)
 
 - ⏳ **RK1737** (deps: RK1735 ✅, RK1736 ✅) (requires: codex) **No end-to-end evidence shows Roadkeep enforcement inside Codex** — Desktop and IDE parity, two worktrees, missing Python, disabled hooks, plugin update and uninstall are not yet observed in a live Codex session. → §RK1737
-- 📋 **RK1738** (deps: RK1737 ⏳) **Users have no verified Codex adoption or distribution guide** — Document supported installation, trust and recovery paths using the integration evidence and current distribution rules. → §RK1738
+- 📋 **RK1738** (deps: RK1737 ⏳) **Users have no verified Codex adoption or distribution guide** — A Codex user has only Claude-shaped docs, so install, hook trust and recovery are guessed, and copy can claim what RK1737 never observed. → §RK1738
 
 ## Block N — Branches (one backlog across parallel branches)
 

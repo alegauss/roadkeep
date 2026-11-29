@@ -91,16 +91,41 @@ What is lost on the way: the deps (a local `VM28` must become `marketing: VM28`,
 `paths` the line touched, and any link back. Nothing records in the target where the
 line came from.
 
-What roadkeep should do: `move <id> --to <project> [--block <X>]`, with the project one
-`[projects]` declares. In one transaction per side it should add the line in the target
-with its symptom, why, marker, requirements and section; rewrite deps to qualified ones;
-keep a deferred line deferred there; stamp `(from: <source> <id>)`; and retire the
-source line with a forward pointer `<project>: <new id>` that `deps` resolves. A dry run
-should print both writes first. Where the target refuses a field (limits differ),
-nothing is written on either side.
+What roadkeep should do: extend RK1760's `move <id> --block <X>` with `--to <project>`,
+one `[projects]` declares. In one transaction per side it should add the line in the
+target with its symptom, why, marker, requirements and section; rewrite deps to
+qualified ones; keep a deferred line deferred; and retire the source with
+`--superseded-by <project>: <new id>`, today local-only. Not `(from: …)`: RK1723's
+unreviewed clause. A dry run should print both writes first. Where the target refuses a
+field (limits differ), nothing is written on either side.
 
 **Done when** moving a line with a section, a sibling-qualified dep and a paused state
 leaves the target linted and the source retired with a resolvable pointer.
+
+### §RK1760 Move an open line to another block
+
+Where it showed up: jogarei, 2026-11-29, during a backlog validation. JO227 (a Google
+Play listing) sat in Block D (search and answer engines) and belonged in L
+(distribution); JO277 (catalogue classification) sat in I and belonged in G (data
+trust). Neither moved.
+
+Every verb that touches an open line keeps its block: `amend` reaches why, deps and
+pointer; `restate` the symptom; `renumber` the id; `record move` (RK143) re-files a
+ledger entry, not a roadmap line; `block merge` moves a whole label. The one exit left
+is `retire` plus `add`, which spends an id, drops a section that was right, writes a
+ledger departure that never happened and breaks every dep naming the old id. So a
+misfiled line stays misfiled, and `delivered <block>` later ranks it against the wrong
+history and ships it under the wrong heading.
+
+Shape: a verb (`move <id> --block <X>`, or `amend --block`) that removes the line and
+re-inserts it under the named heading, in that block's order, keeping id, marker, deps,
+pause, claim and pointer. The section does not move: it is addressed by id. Refused for
+a label `block list` does not declare, and for a shipped id (that is `record move`). The
+answer reports both positions, as `record move` does.
+
+Tests: a line with deps and dependents moves and both still resolve; the section is
+byte-identical; a criterion naming the task stays attached; an undeclared block and a
+ledger id are refused; the file round-trips.
 
 ## Block C — Query
 
