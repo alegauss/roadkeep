@@ -1493,6 +1493,119 @@ def carrying(config: Config, text: str, role: str | None = None) -> Found:
 
 
 @dataclass(frozen=True, slots=True)
+class Listed:
+    """One heading of a prose file, as `section list` names it (RK1758)."""
+
+    #: The project's address, or `None` for a heading that declares none — the file's opening
+    #: and a table of contents, which `section show` reaches by their text instead.
+    anchor: str | None
+    role: str
+    where: str
+    line: int
+    title: str
+    level: int
+    #: Own prose, the extent `section amend --body` replaces and the limit is measured on.
+    words: int
+    #: The label of the block heading this one sits under, itself included; `None` above any.
+    block: str | None
+
+    def payload(self) -> dict[str, object]:
+        return {
+            "anchor": self.anchor,
+            "role": self.role,
+            "file": self.where,
+            "line": self.line,
+            "title": self.title,
+            "level": self.level,
+            "words": self.words,
+            "block": self.block,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class Outline:
+    """Which sections the prose files hold, in file order (RK1758).
+
+    The read that had no verb. `section show` needs an address the caller already has,
+    `section find` matches body text, and `anchors` walks git to date each anchor, which is
+    far too slow for a view refreshed on save. A client wanting the headings was left to parse
+    the Markdown — the second reader of the format this project exists to remove.
+
+    Off the parse `section show` already makes and nothing else: no git, no prose printed.
+    """
+
+    sections: tuple[Listed, ...]
+    #: Every prose role looked in, for `Found.roles`' reason: an empty answer is about these.
+    roles: tuple[str, ...]
+    #: The block asked for, or `None` for all of them.
+    block: str | None = None
+
+    def stated(self) -> str:
+        scope = f" under block {self.block}" if self.block else ""
+        if not self.sections:
+            return f"no section in {', '.join(self.roles)}{scope}"
+        rows = [f"{len(self.sections)} section(s) in {', '.join(self.roles)}{scope}, in file order"]
+        for one in self.sections:
+            address = f"§{one.anchor}" if one.anchor else "(no anchor)"
+            indent = "  " * max(0, one.level - 1)
+            block = f"  [{one.block}]" if one.block else ""
+            rows.append(
+                f"  {one.where}:{one.line}  {indent}{address}  {one.title}  "
+                f"{one.words} words{block}"
+            )
+        return "\n".join(rows)
+
+    def payload(self) -> dict[str, object]:
+        return {
+            "roles": list(self.roles),
+            "block": self.block,
+            "total": len(self.sections),
+            "sections": [one.payload() for one in self.sections],
+        }
+
+
+def outline(config: Config, role: str | None = None, block: str | None = None) -> Outline:
+    """Every heading of the declared prose files, anchored or not, in file order (RK1758).
+
+    :func:`anchored` and :func:`untitled` are the two halves and this is their union by line,
+    so an address here is exactly the one `section show` takes. The block is the label of the
+    innermost block heading whose region holds the line — :meth:`Document.subtree_end` is
+    where that region is already drawn.
+    """
+    asked = [role] if role else [one for one in PROSE_ROLES if config.has(one)]
+    out: list[Listed] = []
+    for name in asked:
+        document = config.document(name)
+        where = config.relative(config.path(name))
+        regions = [
+            (heading.lineno, document.subtree_end(heading), heading.label)
+            for heading in document.headings
+            if heading.label
+        ]
+        every = sorted((*anchored(document), *untitled(document)), key=lambda one: one.first)
+        for section in every:
+            under = None
+            for first, end, label in regions:
+                if first <= section.first <= end:
+                    under = label
+            if block is not None and under != block:
+                continue
+            out.append(
+                Listed(
+                    anchor=section.anchor or None,
+                    role=name,
+                    where=where,
+                    line=section.first,
+                    title=section.title,
+                    level=section.level,
+                    words=section.words,
+                    block=under,
+                )
+            )
+    return Outline(sections=tuple(out), roles=tuple(asked), block=block)
+
+
+@dataclass(frozen=True, slots=True)
 class Deleted:
     """One section removed whole, and who is left citing it (RK78, RK206).
 

@@ -87,6 +87,8 @@ PROMISED = {
     "section show": ("anchor", "title", "file", "body"),
     # The designs view's search (RK1755): what was asked, how many, and the carriers.
     "section find": ("text", "total", "carriers"),
+    # The headings a prose file holds (RK1758), which a view lists before anyone searches.
+    "section list": ("roles", "total", "sections"),
     # One block's ledger, which the shipped view opens into (RK1756).
     "list --role changelog": ("file", "tasks", "total"),
     # The decision records, which the records view opens into (RK1757): `over` is what it
@@ -208,6 +210,12 @@ INSIDE = {
     "section find": ((
         "carriers",
         ("anchor", "role", "file", "line", "title", "count"),
+    ),),
+    # A heading as a view lists it (RK1758): the address `section show` takes (null where it
+    # has none), where it is, how deep, its own words and the block it sits under.
+    "section list": ((
+        "sections",
+        ("anchor", "role", "file", "line", "title", "level", "words", "block"),
     ),),
 }
 
@@ -349,8 +357,8 @@ def _where(verb: str, dirty: Path, populated: Path, paused: Path) -> tuple[Path,
     if verb == "lint":
         return dirty, EXIT_GATE
     if verb in (
-        "list --stale", "section show", "section find", "list --role changelog",
-        "list --role decisions",
+        "list --stale", "section show", "section find", "section list",
+        "list --role changelog", "list --role decisions",
     ):
         return paused, EXIT_OK
     return populated, EXIT_OK

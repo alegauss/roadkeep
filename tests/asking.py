@@ -99,6 +99,8 @@ QUESTIONS: tuple[Question, ...] = (
     # resolved a sentence to one, so a caller holding only the text looped through the read
     # above — which for an agent is a file printed into a context window, once per guess.
     Question("which section carries this sentence", ("section", "find", "a sentence")),
+    # RK1758. The headings themselves, before the caller has an address or a sentence.
+    Question("which sections does a prose file hold", ("section", "list")),
     Question("who is holding a line right now", ("claims",)),
     Question("which paths does this task own, and does the tree still agree", ("claim", "RK1")),
     Question("which governed files did a verb write, and which did something else", ("writes",)),

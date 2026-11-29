@@ -4398,3 +4398,65 @@ def test_check_refuses_what_the_write_would_refuse(tmp_path, capsys):
     assert main([*args, "--with", "x", "--check"]) == EXIT_USAGE
     assert "does not carry" in capsys.readouterr().err
     assert read(config) == RATIONALE
+
+
+# -- listing the headings (RK1758) ----------------------------------------------
+
+
+BLOCKED = """# Improvements
+
+The file's opening.
+
+## Block A — The model
+
+### §RK1 A first design
+
+Seven words of prose in this one.
+
+#### §RK1.1 A nested note
+
+Three words here.
+
+## Block B — Authoring
+
+### §RK2 A second design
+
+Two words.
+"""
+
+
+def _listed(tmp_path: Path, capsys, *extra: str) -> dict:
+    project(tmp_path, improvements=BLOCKED)
+    capsys.readouterr()
+    assert main(["-C", str(tmp_path), "section", "list", *extra, "--json"]) == EXIT_OK
+    return json.loads(capsys.readouterr().out)
+
+
+def test_section_list_names_every_heading_in_file_order_with_its_block(tmp_path, capsys):
+    """RK1758. Anchored and unanchored alike, each with the address `section show` takes,
+    its own word count and the block heading whose region holds it — innermost wins."""
+    got = _listed(tmp_path, capsys)
+    rows = [(one["anchor"], one["title"], one["block"], one["words"]) for one in got["sections"]]
+    assert rows == [
+        (None, "Improvements", None, 3),
+        (None, "Block A — The model", "A", 0),
+        ("RK1", "A first design", "A", 7),
+        ("RK1.1", "A nested note", "A", 3),
+        (None, "Block B — Authoring", "B", 0),
+        ("RK2", "A second design", "B", 2),
+    ]
+    assert got["total"] == 6 and got["roles"] == ["improvements"]
+    assert [one["line"] for one in got["sections"]] == [1, 5, 7, 11, 15, 17]
+
+
+def test_section_list_narrows_to_a_block_and_an_unknown_one_is_an_empty_read(
+    tmp_path, capsys
+):
+    """RK1758. A filter that matches nothing is a fact about the file, exit 0, as `find`."""
+    assert [one["anchor"] for one in _listed(tmp_path, capsys, "--block", "B")["sections"]] == [
+        None,
+        "RK2",
+    ]
+    assert _listed(tmp_path, capsys, "--block", "Z")["total"] == 0
+    # Read-only: the file is byte-identical after both reads.
+    assert read(Config.discover(tmp_path)) == BLOCKED

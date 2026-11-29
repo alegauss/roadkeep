@@ -521,6 +521,7 @@
 - ✅ **RK1710** **non-goal list elides entries past twelve, and neither --json nor any flag prints the rest** — non-goal list --all prints every entry, --json always carries every lead and reason, and the elided count names the flag (design recorded in `plugin/src/roadkeep/briefing.py`).
 - ✅ **RK1712** **show refuses a deferred id and only names where it sits, so a paused line's section is read by grep** — show joins a paused line from the deferred store with its reason and the resume door, alone or among other ids; brief still refuses one (design recorded in `plugin/src/roadkeep/showing.py`).
 - ✅ **RK1722** **A ledger entry carries no date, so every site re-derives one from git by hand** — list --dated answers each line's proposing and shipping commit and date, and --history <bare clone> --at <rev> dates a git archive extract that has no history of its own.
+- ✅ **RK1758** **No read lists the sections a prose file holds, so a client must parse the Markdown to show strategy by heading** — section list names every heading of the prose files in file order, with its address, level, line, own words and block, off the parse section show makes and with no git call.
 
 ## Block D — The gate
 

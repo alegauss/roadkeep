@@ -129,26 +129,6 @@ ledger id are refused; the file round-trips.
 
 ## Block C — Query
 
-### §RK1758 Listing the sections of a prose file
-
-The editor's records view (RK1757) can show the strategy only as one document, because
-no read answers "which sections does this prose file hold". `section show` takes an
-address the caller must already know; `section find` matches body text, so listing
-everything would mean searching for a string every section happens to carry; `anchors`
-names live anchors without their titles and walks git history to date them, which is far
-too slow for a view refreshed on save; and `export --contents` writes a table into the
-file rather than answering. A client that wants headings is left to parse the Markdown,
-which is the second reader of the format this project exists to remove.
-
-The read should be `section list [--role R] [--block X] --json`: one row per heading in
-file order, carrying the anchor (null for an unanchored one), the title, the level, the
-line, the word count and the block it sits under, taken from the parse `section show`
-already makes. No git call. With it, the records view lists the strategy by heading, the
-designs view can show the improvements sections by block before anyone searches, and an
-agent can see what a prose file holds without reading it (L5). The payload joins
-`tests/test_payloads.py`'s promises in the same commit, and the editor reads it in a
-follow-up on RK1757's view.
-
 ### §RK1759 brief crashes where the ledger declares no symptom
 
 Seen in cursarei on 2026-11-21: `roadkeep brief --block E --claim` and `roadkeep brief

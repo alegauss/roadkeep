@@ -53,6 +53,8 @@ amended by its own anchor. **Where you know the sentence and not the anchor, do 
 it**: `section find "<text>"` names the anchors whose own prose carries that string, with a
 count each — one is what `--replace` accepts and more is the ambiguity it refuses — and the
 failing `--replace` names them too, so the loop of show, read, guess again is one call.
+Knowing neither, `section list [--role R] [--block X]` names every heading, its block and
+its words, without the prose.
 **If a body is refused anyway, do not count by hand**:
 `body.too-long` names what each paragraph costs and which is the longest, so the second
 draft is composed once — and a `0` there is a table or a fence, which is prose no cut can

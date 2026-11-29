@@ -31,7 +31,6 @@
 
 ## Block C — Query (consult without reading the file)
 
-- 📋 **RK1758** (deps: —) **No read lists the sections a prose file holds, so a client must parse the Markdown to show strategy by heading** — Section show needs an address already known, section find matches body text and anchors walks git without titles, so the editor shows the strategy as one document. → §RK1758
 - 📋 **RK1759** (deps: —) **brief crashes with StopIteration when the decisions role prices no symptom share** — brief is a task's documented first read, and --claim has already moved the marker by the time it dies. → §RK1759
 
 ## Block D — The gate

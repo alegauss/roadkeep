@@ -63,6 +63,7 @@ from roadkeep.sections import (
     drop as drop_section,
     find as find_section,
     move as move_section,
+    outline,
     pointers,
     titled,
 )
@@ -383,6 +384,16 @@ def _section_find(config: Config, args: argparse.Namespace) -> Result | int:
         return _refused(error)
 
     return Result(found.payload(_served(config)), found.stated())
+
+
+def _section_list(config: Config, args: argparse.Namespace) -> Result | int:
+    """Which sections the prose files hold (RK1758) — an empty answer is a read, exit 0."""
+    try:
+        listed = outline(config, args.role, args.block)
+    except (KeyError, OSError, ValueError) as error:
+        return _refused(error)
+
+    return Result(listed.payload(), listed.stated())
 
 
 def _section_drop(config: Config, args: argparse.Namespace) -> Result | int:
@@ -929,6 +940,27 @@ def declare_places(subcommands: argparse._SubParsersAction) -> None:
     )
     section_find.add_argument("--json", action="store_true", help=_JSON_HELP)
     section_find.set_defaults(handler=_section_find, reads_only=True)
+
+    # The read a heading-shaped view needs before it has an address (RK1758): `show` takes one
+    # and `find` takes a sentence, so listing the sections meant parsing the Markdown again.
+    section_list = actions.add_parser(
+        "list",
+        help="the sections a prose file holds, by heading, in file order",
+        description=(
+            "One row per heading, anchored or not: its address (none for the file's opening "
+            "or a table of contents), title, level, line, own word count and the block it "
+            "sits under. Off the same parse `section show` makes, with no git call and no "
+            "prose printed. Reads; never writes."
+        ),
+    )
+    section_list.add_argument(
+        "--role",
+        choices=PROSE_ROLES,
+        help="one prose file (default: every one this project declares)",
+    )
+    section_list.add_argument("--block", help="only the sections under this block, e.g. C")
+    section_list.add_argument("--json", action="store_true", help=_JSON_HELP)
+    section_list.set_defaults(handler=_section_list, reads_only=True)
 
     section_drop = actions.add_parser(
         "drop",
