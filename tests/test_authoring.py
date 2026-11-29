@@ -3202,3 +3202,85 @@ def test_the_move_command_names_both_positions_and_keeps_a_criterion(tmp_path, c
     assert got["moved"] and got["wrote"] == [ROADMAP]
     assert main([*where, "criterion", "list", "--task", "RK1", "--json"]) == EXIT_OK
     assert "The first one works" in capsys.readouterr().out
+
+
+# -- moving a line into a sibling project (RK1751) --------------------------------
+
+
+def _pair(tmp_path: Path) -> tuple[Path, Path]:
+    """`marketing` (VM) and `urdido` (UR), each declaring the other in `[projects]`, each with a
+    deferred store; urdido holds UR1, marketing holds VM1, VM2 (deps VM1 and urdido's UR1,
+    with a design) and VM3 (paused)."""
+    here, there = tmp_path / "marketing", tmp_path / "urdido"
+
+    def rk(root: Path, *argv: str) -> None:
+        assert main(["-C", str(root), *argv]) == EXIT_OK, argv
+
+    for root, prefix in ((here, "VM"), (there, "UR")):
+        root.mkdir()
+        rk(root, "init", "--prefix", prefix)
+        rk(root, "declare", "deferred")
+    with (here / "roadkeep.toml").open("a", encoding="utf-8") as handle:
+        handle.write('\n[projects]\nurdido = "../urdido"\n')
+    with (there / "roadkeep.toml").open("a", encoding="utf-8") as handle:
+        handle.write('\n[projects]\nmarketing = "../marketing"\n')
+    rk(there, "add", "--block", "A", "--symptom", "an urdido symptom long enough to read",
+       "--why", "Because it is there.", "--section", "Urdido design", "--section-body", "There.")
+    rk(here, "add", "--block", "A", "--symptom", "a first marketing symptom to read",
+       "--why", "Because one.", "--section", "First design", "--section-body", "Body one.")
+    rk(here, "add", "--block", "A", "--symptom", "a moving marketing symptom to read",
+       "--why", "Because it moves.", "--dep", "VM1", "--dep", "urdido: UR1",
+       "--section", "Moving design", "--section-body", "Why it moves.")
+    rk(here, "add", "--block", "A", "--symptom", "a paused marketing symptom to read",
+       "--why", "Because it waits.", "--section", "Paused design", "--section-body", "Waits.")
+    rk(here, "defer", "VM3", "--reason", "waits on a person")
+    return here, there
+
+
+def _files(root: Path) -> dict[str, bytes]:
+    return {path.name: path.read_bytes() for path in sorted((root / "docs").glob("*.md"))}
+
+
+def test_move_to_a_sibling_carries_the_line_its_design_and_its_deps(tmp_path, capsys):
+    """RK1751. Fifteen lines moved out of marketing by script, each losing its deps and the
+    link back. One call files it there and retires it here against the new id."""
+    from roadkeep.shipping import superseded
+
+    here, there = _pair(tmp_path)
+    capsys.readouterr()
+    assert main(["-C", str(here), "move", "VM2", "--to", "urdido",
+                 "--reason", "Moved with the framework."]) == EXIT_OK
+    moved = Config.discover(there).document("roadmap").by_id()["UR2"].task
+    assert [dep.id for dep in moved.deps] == ["marketing: VM1", "UR1"]
+    assert "### §UR2 Moving design" in (there / "docs" / "IMPROVEMENTS.md").read_text("utf-8")
+    left = Config.discover(here).document("changelog").by_id()["VM2"].task
+    assert superseded(left.why) == "urdido:UR2"
+    for root in (here, there):
+        assert lint(Config.discover(root)).clean, lint(Config.discover(root)).findings
+
+
+def test_a_paused_line_stays_paused_in_the_sibling(tmp_path):
+    here, there = _pair(tmp_path)
+    assert main(["-C", str(here), "move", "VM3", "--to", "urdido",
+                 "--reason", "Moved with the framework."]) == EXIT_OK
+    store = Config.discover(there).document("deferred").by_id()
+    assert "UR2" in store and "waits on a person" in store["UR2"].task.why
+    assert "VM3" not in Config.discover(here).document("deferred").by_id()
+    for root in (here, there):
+        assert lint(Config.discover(root)).clean, lint(Config.discover(root)).findings
+
+
+def test_move_to_with_check_and_a_refused_target_write_nothing_on_either_side(
+    tmp_path, capsys
+):
+    here, there = _pair(tmp_path)
+    before = (_files(here), _files(there))
+    assert main(["-C", str(here), "move", "VM2", "--to", "urdido",
+                 "--reason", "Moved with the framework.", "--check"]) == EXIT_OK
+    assert "would move to urdido: UR2" in capsys.readouterr().out
+    # A block the sibling does not declare is the target's refusal, before either save.
+    assert main(["-C", str(here), "move", "VM2", "--to", "urdido", "--block", "Z",
+                 "--reason", "Moved with the framework."]) != EXIT_OK
+    assert main(["-C", str(here), "move", "VM2", "--to", "nowhere",
+                 "--reason", "Moved with the framework."]) != EXIT_OK
+    assert (_files(here), _files(there)) == before

@@ -246,7 +246,9 @@ which is the one thing this verb exists to keep greppable. It is a declaration a
 inferred, and it relaxes no limit: a slip of the pen that lands over the budget is still
 over it. **A line filed under the wrong block** is `move <id> --block <X>`, not `retire`
 plus `add`: id, marker, deps, claim and section stay, and only its heading changes. It is
-not a served tool, so run it through the CLI.
+not a served tool, so run it through the CLI. `move <id> --to <project> --reason "…"` files
+it in a sibling `[projects]` declares instead — design, deps and pause carried — and retires
+it here against the new id; `--check` prints both writes first.
 **`ship <id>` is also how one that stopped halfway is finished**: the ledger is
 written first, so a crash leaves the id in two files (`lint` says `id.two-files`) and
 re-running `ship` closes the line without writing a second entry. It refuses instead where

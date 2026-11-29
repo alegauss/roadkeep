@@ -77,28 +77,6 @@ already written, not authorship.
 
 ## Block B — Authoring
 
-### §RK1751 Moving a task to another project
-
-Where it happened: on 2026-11-19 the in-repo video framework of `viglet/marketing`
-(prefix VM) became its own package, `alegauss/urdido` (prefix UR), and its open lines
-were moved by script: `show --json` on the source, `add --section-body-file` in the
-target, `retire` in the source. The deps, a paused line's reason and the link back were
-lost on the way.
-
-Landed: `retire --superseded-by <name>: <id>` takes an id a declared sibling holds and
-writes it as `<name>:<id>`, so the link back is a pointer and not prose.
-
-Still owed: `move <id> --to <project> [--block <X>]`, extending RK1760's `move`, the
-project one `[projects]` declares and present as a checkout. Built on `prepared` (the
-add without its save) in the target and `retire` here: add the line there with its
-symptom, why, marker, requirements and section; rewrite local deps to `<source>: <id>`
-and the target's own qualified ids to bare ones; keep a deferred line deferred; then
-retire here with the pointer. Both sides validated before either is saved, the target
-saved first. A dry run prints both writes.
-
-**Done when** moving a line with a section, a sibling-qualified dep and a paused state
-leaves the target linted and the source retired with a resolvable pointer.
-
 ## Block C — Query
 
 ## Block D — The gate

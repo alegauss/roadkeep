@@ -528,6 +528,9 @@ MEASURED: dict[tuple[str, str], list[str]] = {
         "reopen", "RK7", "--section", "The premise that broke", "--section-body", OVER_BODY,
     ],
     ("retire", "reason"): ["retire", "RK1", "--reason", OVER],
+    # RK1751. The same retirement reached across a project boundary, and measured before the
+    # sibling is even looked for: a reason over its limit is this side's refusal.
+    ("move", "reason"): ["move", "RK1", "--to", "elsewhere", "--reason", OVER],
     ("ship", "why"): ["ship", "RK1", "--why", OVER],
     ("ship", "decides"): ["ship", "RK1", "--why", "Done.", "--decides", OVER],
     ("ship", "superseded_design"): [

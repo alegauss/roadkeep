@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from roadkeep.authoring import add, amend, filer, move, restate, set_status
+from roadkeep.authoring import add, amend, filer, hand_over, move, restate, set_status
 from roadkeep.capturing import stamp
 from roadkeep.config import Config
 from roadkeep.deferring import defer, resume
@@ -203,6 +203,27 @@ def _restate(config: Config, args: argparse.Namespace) -> Result | int:
 def _move(config: Config, args: argparse.Namespace) -> Result | int:
     """Re-file one open line under another block (RK1760), writing nothing where it is already
     there — an unchanged file with a moved mtime reads as an edit to every hook watching it."""
+    if args.to is None and (args.reason is not None or args.check):
+        print("roadkeep: --reason and --check go with --to: a move between blocks writes "
+              "no ledger line and has nothing to rehearse", file=sys.stderr)
+        return EXIT_USAGE
+    if args.to is not None:
+        # Into a sibling project (RK1751): added there, retired here against it.
+        if args.reason is None:
+            print("roadkeep: --to needs --reason: the line leaves this roadmap, and the "
+                  "ledger line that records it carries your sentence", file=sys.stderr)
+            return EXIT_USAGE
+        try:
+            handed, wrote = hand_over(
+                config, args.id, to=args.to, reason=args.reason, block=args.block,
+                check=args.check,
+            )
+        except REFUSALS as error:
+            return _refused(error)
+        return answered(handed, config=config, wrote=wrote)
+    if args.block is None:
+        print("roadkeep: move needs --block, or --to for another project", file=sys.stderr)
+        return EXIT_USAGE
     try:
         moved = move(config, args.id, block=args.block)
         wrote = moved.save() if moved.moved else ()
@@ -647,11 +668,32 @@ def declare_lines(subcommands: argparse._SubParsersAction) -> None:
     move_parser.add_argument("id", help="the open task, e.g. RK7")
     move_parser.add_argument(
         "--block",
-        required=True,
         help="the block label to file it under, e.g. B; refused unless a heading declares it",
     )
+    # RK1751. The same verb across a project boundary: added in the sibling `[projects]`
+    # declares, with its section, deps and pause, and retired here against the new id.
+    move_parser.add_argument(
+        "--to",
+        metavar="PROJECT",
+        help="a sibling `[projects]` declares, as a checkout: the line is filed there and "
+        "retired here against its new id",
+    )
+    move_parser.add_argument(
+        "--reason",
+        "--why",
+        dest="reason",
+        help="with --to: the sentence the retirement here records" + _PIPE,
+    )
+    move_parser.add_argument(
+        "--check", action="store_true", help="with --to: print both writes, write nothing"
+    )
     move_parser.add_argument("--json", action="store_true", help=_JSON_HELP)
-    move_parser.set_defaults(handler=_move)
+    move_parser.set_defaults(
+        handler=_move,
+        # `--reason` is prose and takes the pipe like every other (RK1187); sentinel-only, as
+        # `restate --symptom` is, since an omitted reason is refused before anything is read.
+        reads_stdin=(Prose(dest="reason", omitted=False),),
+    )
 
     renumber_parser = subcommands.add_parser(
         "renumber",

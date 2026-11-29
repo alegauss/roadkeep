@@ -1940,6 +1940,253 @@ def move(config: Config, task_id: str, *, block: str) -> Relocated:
     )
 
 
+class NotMovable(ValueError):
+    """A line `move --to` cannot carry into that project, and what would let it (RK1751)."""
+
+
+@dataclass(frozen=True, slots=True)
+class HandedOver:
+    """One open line re-filed in a sibling project and retired here against it (RK1751).
+
+    Two projects and two writes, and the order is the answer: the target is written first, so
+    the pointer this side's retirement names is one the sibling already holds — and any step
+    refused after that puts every governed file on both sides back as it was read.
+    """
+
+    task_id: str
+    #: The sibling, as this project's `[projects]` names it.
+    target: str
+    new_id: str
+    #: The line as the target files it, which a dry run prints before anything is written.
+    rendered: str
+    #: The reason the pause gave, where the line was set aside and stays so in the target.
+    paused: str = ""
+    checked: bool = False
+    #: What the target's write took, relative to that project's root.
+    wrote_there: tuple[str, ...] = ()
+
+    @property
+    def pointer(self) -> str:
+        return f"{self.target}: {self.new_id}"
+
+    def stated(self, config: Config, wrote: Sequence[Path | str]) -> str:
+        from roadkeep.rendering import _staging_rows  # noqa: PLC0415 - RK260
+
+        head = "would move" if self.checked else "moved"
+        rows = [f"{self.task_id} {head} to {self.pointer}", f"  there    {self.rendered}"]
+        if self.paused:
+            rows.append(f"  paused   there too: {self.paused}")
+        rows.append(
+            f"  here     retired, superseded by {self.target}:{self.new_id}"
+            + ("" if not self.checked else " — nothing written: this was --check")
+        )
+        if self.wrote_there:
+            rows.append(f"  {self.target:<8} git add -- {' '.join(self.wrote_there)}")
+        rows += _staging_rows(
+            one if isinstance(one, str) else config.relative(one) for one in wrote
+        )
+        return "\n".join(rows)
+
+    def payload(self, config: Config, wrote: Sequence[Path | str]) -> dict[str, object]:
+        return {
+            "id": self.task_id,
+            "to": {"project": self.target, "id": self.new_id, "rendered": self.rendered},
+            "paused": self.paused,
+            "checked": self.checked,
+            "wrote": [one if isinstance(one, str) else config.relative(one) for one in wrote],
+            "wrote_there": list(self.wrote_there),
+        }
+
+
+def hand_over(
+    config: Config,
+    task_id: str,
+    *,
+    to: str,
+    reason: str,
+    block: str | None = None,
+    check: bool = False,
+) -> tuple[HandedOver, tuple[Path | str, ...]]:
+    """Move one open or paused line into a sibling project, and retire it here (RK1751).
+
+    Seen in urdido: a framework split out of `viglet/marketing` took fifteen open lines with it,
+    each one `show`, `add` there and `retire` here by script, and each lost its deps, its pause
+    and the link back. Composed of the doors that already exist — `prepared` (the `add` with no
+    save) there, `defer` there for a paused line, `resume` and `retire` here — so every rule
+    each one holds is held here too, in the target's own limits.
+
+    Deps are rewritten for the side that reads them: a local id becomes `<this project>: <id>`
+    as the target's `[projects]` names this checkout, and the target's own qualified ids become
+    bare. The section is carried by its title and prose; one with subsections is refused rather
+    than flattened. The reason is the caller's (L4): this writes no prose of its own.
+    """
+    from roadkeep import deferring, shipping  # noqa: PLC0415 - RK260
+    from roadkeep.kernel.schema import authored_why, pause_reason  # noqa: PLC0415 - RK260
+
+    backlog = Backlog.load(config)
+    entry = backlog.roadmap.by_id().get(task_id)
+    held = None
+    if entry is None and backlog.store is not None:
+        held = backlog.store.by_id().get(task_id)
+    if entry is None and held is None:
+        raise NotOpen(
+            task_id, config.relative(config.path("roadmap")), Whereabouts.of(config, task_id)
+        )
+    # This side's refusals first, the reason's limit among them (L1): the retirement with no
+    # pointer yet — the one the target has not got — or the resume a paused line leaves by.
+    if held is None:
+        shipping.retire(config, task_id, reason=reason)
+    else:
+        deferring.resume(config, task_id)
+    target = _checkout(config, to)
+    paused = ""
+    if held is not None:
+        paused = pause_reason(held.task.why)
+        if not target.has("deferred"):
+            raise NotMovable(
+                f"{task_id} is paused and {to} declares no deferred store to keep it paused "
+                f"in — `declare deferred` there first, or `resume {task_id}` here"
+            )
+        task = replace(
+            held.task, status=target.schema.markers[0], why=authored_why(held.task.why)
+        )
+    else:
+        assert entry is not None
+        task = entry.task
+    status = task.status
+    if status == config.schema.working or status not in target.schema.markers:
+        # A claim is this checkout's, and a marker the target does not declare is not one its
+        # grammar can carry: the line arrives at the target's first open marker instead.
+        status = target.schema.markers[0]
+
+    insertion = prepared(
+        target,
+        block=block or task.block,
+        symptom=task.symptom,
+        why=task.why,
+        status=status,
+        deps=_carried_deps(config, target, task, to),
+        requires=task.requires,
+        section=_carried_design(config, task.ref),
+    )
+    new_id = insertion.entry.task.id
+    record = HandedOver(
+        task_id=task_id,
+        target=to,
+        new_id=new_id,
+        rendered=insertion.entry.raw,
+        paused=paused,
+        checked=check,
+    )
+    if check:
+        return record, ()
+
+    kept = {**_snapshot(config), **_snapshot(target)}
+    try:
+        there = list(insertion.save())
+        if paused:
+            there += deferring.defer(target, new_id, reason=paused).save()
+        here: list[Path | str] = []
+        if held is not None:
+            here += deferring.resume(config, task_id).save()
+        here += shipping.retire(
+            config, task_id, reason=reason, superseded_by=f"{to}: {new_id}"
+        ).save()
+    except Exception:
+        for path, data in kept.items():
+            path.write_bytes(data)
+        raise
+    return (
+        replace(
+            record,
+            wrote_there=tuple(
+                dict.fromkeys(
+                    one if isinstance(one, str) else target.relative(one) for one in there
+                )
+            ),
+        ),
+        tuple(
+            dict.fromkeys(one if isinstance(one, str) else config.relative(one) for one in here)
+        ),
+    )
+
+
+def _checkout(config: Config, to: str) -> Config:
+    """The sibling `[projects]` names, as a checkout this process can write (RK1751)."""
+    from roadkeep.config import declares  # noqa: PLC0415 - RK260
+
+    declared = next((one for one in config.projects if one.name == to), None)
+    if declared is None:
+        names = ", ".join(one.name for one in config.projects) or "none"
+        raise NotMovable(
+            f"{to} is not a project `[projects]` declares (it declares: {names}) — "
+            f"declare `[projects.{to}] path = \"…\"` first"
+        )
+    path = declared.path
+    found = declares(path) if path is not None and path.is_dir() else None
+    if found is None:
+        raise NotMovable(
+            f"{to}: no roadkeep checkout at {path} — a move writes that project's files, so "
+            f"it needs a checkout and not a fetched copy"
+        )
+    return Config.load(found)
+
+
+def _carried_deps(config: Config, target: Config, task: Task, to: str) -> list[str]:
+    """Each dep as the target spells it (RK1751): its own ids bare, this project's qualified."""
+    from roadkeep.backlog import _SIBLING  # noqa: PLC0415 - RK260
+    from roadkeep.kernel.schema import DepKind  # noqa: PLC0415 - RK260
+
+    back = next(
+        (
+            one.name
+            for one in target.projects
+            if one.path is not None and one.path.resolve() == config.root.resolve()
+        ),
+        None,
+    )
+    deps: list[str] = []
+    for dep in task.deps:
+        spelled = _SIBLING.match(dep.id)
+        if spelled is not None and spelled["name"] == to:
+            deps.append(spelled["what"].strip())
+        elif config.schema.classify_dep(dep) is DepKind.EXTERNAL:
+            deps.append(dep.id)
+        elif back is None:
+            raise NotMovable(
+                f"{task.id} waits on {dep.id} here, and {to} names this checkout nowhere in its "
+                f"`[projects]`, so that dep has no spelling there — declare this project in "
+                f"{to}'s roadkeep.toml first"
+            )
+        else:
+            deps.append(f"{back}: {dep.id}")
+    return deps
+
+
+def _carried_design(config: Config, ref: str | None) -> Rationale | None:
+    """The section a line points at, as `(title, prose)`; one with subsections is refused."""
+    holding = sections.declaring(config, ref) if ref else ()
+    if not ref or not holding:
+        return None
+    document = config.document(holding[0])
+    if sections.nested(document, ref):
+        raise NotMovable(
+            f"§{ref} has subsections, which a move would flatten — fold them into its prose "
+            f"with `section amend` first"
+        )
+    design = sections.find(document, ref)
+    return None if design is None else (design.title, design.prose)
+
+
+def _snapshot(config: Config) -> dict[Path, bytes]:
+    """Every governed file on disk, as read — what a refused second step is put back to."""
+    return {
+        config.path(role): config.path(role).read_bytes()
+        for role in ROLES
+        if config.on_disk(role)
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class Amendment:
     """One line as it now reads, and as it read before (RK65).
