@@ -26,7 +26,7 @@
 
 ## Block B — Authoring (insert, never hand-edit)
 
-- 📋 **RK1751** (deps: RK1760 ✅) **A task cannot move to another project: it is re-added there by hand and retired here, losing deps, pause and pointer** — Splitting a framework out of a repository carries its open lines with it, and fifteen hand-made moves drop the link a dep or a reader needs. → §RK1751
+- ⏳ **RK1751** (deps: RK1760 ✅) **A task cannot move to another project: it is re-added there by hand and retired here, losing deps, pause and pointer** — Still owed: move --to <project>, one transaction adding the line there and retiring it here with that pointer. → §RK1751
 
 ## Block C — Query (consult without reading the file)
 
@@ -174,6 +174,11 @@
 - **Distribution guidance matches verified support** Adoption instructions reproduce
   tested local installation and distinguish client support from current public-directory
   and local-MCP submission eligibility.
+
+## Done when — RK1751
+
+- **A line moves to a sibling in one call** Moving one with a section, a qualified dep
+  and a pause leaves the target linted and the source retired with a resolvable pointer.
 
 ## Non-goals
 

@@ -81,23 +81,20 @@ already written, not authorship.
 
 Where it happened: on 2026-11-19 the in-repo video framework of `viglet/marketing`
 (prefix VM) became its own package, `alegauss/urdido` (prefix UR), and its open lines
-had to follow it. `filing.md` covers a new line for a sibling, not handing over an
-existing one, so each move was scripted: `show --json` on the source, the section into a
-scratch file, `add --section-body-file` in the target, `retire --reason "moved to urdido
-URn"` in the source. `--superseded-by` takes no foreign id, so the pointer is prose.
+were moved by script: `show --json` on the source, `add --section-body-file` in the
+target, `retire` in the source. The deps, a paused line's reason and the link back were
+lost on the way.
 
-What is lost on the way: the deps (a local `VM28` must become `marketing: VM28`, and
-`polyweave PW699` must stay outside work), a paused line's reason and marker, the
-`paths` the line touched, and any link back. Nothing records in the target where the
-line came from.
+Landed: `retire --superseded-by <name>: <id>` takes an id a declared sibling holds and
+writes it as `<name>:<id>`, so the link back is a pointer and not prose.
 
-What roadkeep should do: extend RK1760's `move <id> --block <X>` with `--to <project>`,
-one `[projects]` declares. In one transaction per side it should add the line in the
-target with its symptom, why, marker, requirements and section; rewrite deps to
-qualified ones; keep a deferred line deferred; and retire the source with
-`--superseded-by <project>: <new id>`, today local-only. Not `(from: …)`: RK1723's
-unreviewed clause. A dry run should print both writes first. Where the target refuses a
-field (limits differ), nothing is written on either side.
+Still owed: `move <id> --to <project> [--block <X>]`, extending RK1760's `move`, the
+project one `[projects]` declares and present as a checkout. Built on `prepared` (the
+add without its save) in the target and `retire` here: add the line there with its
+symptom, why, marker, requirements and section; rewrite local deps to `<source>: <id>`
+and the target's own qualified ids to bare ones; keep a deferred line deferred; then
+retire here with the pointer. Both sides validated before either is saved, the target
+saved first. A dry run prints both writes.
 
 **Done when** moving a line with a section, a sibling-qualified dep and a paused state
 leaves the target linted and the source retired with a resolvable pointer.

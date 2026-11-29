@@ -305,6 +305,7 @@
 - ✅ **RK1718** **A defer refused for length blames the line's structure and names a budget read that does not price the reason** — A defer refused for length names the reason as the field to shrink, with the room budget --defer reports, and its foresee door is budget <id> --defer.
 - ✅ **RK1743** **merge refuses a branch that adds a block while the other only files lines under an existing one** — The merge skeleton folds blank-line runs, so a block added on one side merges with lines filed under an existing one on the other.
 - ✅ **RK1760** **An open line filed under the wrong block cannot be moved to another; only retire plus add re-files it** — move <id> --block <X> re-files an open line under another heading, keeping id, marker, deps, claim and section, and refuses an undeclared label or a shipped id.
+- ✅ **RK1751 (the pointer)** **A task cannot move to another project: it is re-added there by hand and retired here, losing deps, pause and pointer** — retire --superseded-by <name>: <id> accepts an id a declared sibling holds, writing it as <name>:<id> so the reason still follows after a colon.
 
 ## Block C — Query
 

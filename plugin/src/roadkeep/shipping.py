@@ -1119,7 +1119,16 @@ class NoSuchReplacement(KeyError):
     about a line that was in one.
     """
 
-    def __init__(self, replacement: str, task_id: str, *, itself: bool = False) -> None:
+    def __init__(
+        self, replacement: str, task_id: str, *, itself: bool = False, elsewhere: str = ""
+    ) -> None:
+        if elsewhere:
+            # A sibling's id (RK1751): which project was asked, and what it answered.
+            super().__init__(
+                f"{replacement} cannot be the replacement: {elsewhere} — retire against an id "
+                f"that project holds, or as abandoned"
+            )
+            return
         if itself:
             where = f"{replacement} is {task_id}, and a line cannot replace itself"
         else:
@@ -3145,7 +3154,12 @@ def retire(
     # on both surfaces before this runs. What stays here is everything about the id itself.
     into = folds_into or superseded_by
     holder: str | None = None
-    if into is not None:
+    elsewhere = None if folds_into is not None else _sibling_holding(config, into)
+    if elsewhere is not None:
+        # Moved to another project (RK1751): the pointer is `<name>:<id>`, read in the sibling
+        # `[projects]` declares, so the link is a fact and not a sentence in the reason.
+        into = elsewhere
+    elif into is not None:
         if into == task_id:
             raise NoSuchReplacement(into, task_id, itself=True)
         holder = _holding(Backlog.load(config), into)
@@ -3166,6 +3180,33 @@ def retire(
         folds_into=folds_into,
         folded_reason=reason,
     )
+
+
+def _sibling_holding(config: Config, into: str | None) -> str | None:
+    """``into`` as `<name>:<id>` where it names a declared sibling that holds the id (RK1751).
+
+    `None` for every pointer that names no sibling, which keeps the local reading it always had.
+    A sibling that is declared and does not hold the id — or cannot be read — is refused, for
+    :class:`NoSuchReplacement`'s reason: a pointer to nothing sends the reader nowhere. Spelled
+    with no space after the colon, because the reason follows the pointer after `": "`.
+    """
+    from roadkeep.backlog import _SIBLING, _sibling  # noqa: PLC0415 - RK260
+
+    found = None if into is None else _SIBLING.match(into)
+    if found is None:
+        return None
+    name, what = found["name"], found["what"].strip()
+    declared = next((one for one in config.projects if one.name == name), None)
+    if declared is None:
+        return None
+    other = _sibling(declared)
+    if isinstance(other, str):
+        raise NoSuchReplacement(into or "", "", elsewhere=f"{name}: {other}")
+    if _holding(other, what) is None:
+        raise NoSuchReplacement(
+            into or "", "", elsewhere=f"{name} holds no {what} in its roadmap, ledger or store"
+        )
+    return f"{name}:{what}"
 
 
 def _holding(backlog: Backlog, task_id: str) -> str | None:
@@ -4312,7 +4353,9 @@ def superseded(why: str) -> str:
     """
     if not why.startswith(_RETIRED_BY):
         return ""
-    return why[len(_RETIRED_BY) :].split(":", 1)[0].strip()
+    # On `": "` and not `":"` (RK1751): a pointer into a sibling is `<name>:<id>`, and the
+    # reason always follows the pointer after a colon and a space.
+    return why[len(_RETIRED_BY) :].split(": ", 1)[0].strip()
 
 
 def supersession_cost(anchor: str, task_id: str | None = None) -> int:

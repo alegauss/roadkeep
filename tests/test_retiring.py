@@ -613,3 +613,46 @@ def test_a_supersession_that_moved_no_criterion_names_nothing(tmp_path, capsys):
     capsys.readouterr()
     assert main(["-C", str(root), "brief", "RK7", "--json"]) == EXIT_OK
     assert json.loads(capsys.readouterr().out)["done_when_folded"] == {}
+
+
+# -- a pointer into a sibling project (RK1751) -------------------------------------
+
+
+def _with_sibling(tmp_path: Path) -> Config:
+    """`here` declares `urdido`, which holds one open line, UR3 — where RK1 went."""
+    urdido = tmp_path / "urdido"
+    urdido.mkdir()
+    (urdido / "roadkeep.toml").write_text(
+        'prefix = "UR"\n[files]\nroadmap = "ROADMAP.md"\n', encoding="utf-8"
+    )
+    (urdido / "ROADMAP.md").write_text(
+        f"## Block A — The model\n\n- {DESIGNED} **UR3** (deps: —) **A moved symptom** — "
+        "Because it moved.\n",
+        encoding="utf-8",
+    )
+    here = tmp_path / "here"
+    here.mkdir()
+    return project(here, declare='[projects]\nurdido = "../urdido"\n')
+
+
+def test_retire_points_at_the_id_a_sibling_holds(tmp_path):
+    """RK1751. Splitting a framework out moved fifteen lines by hand, and `--superseded-by`
+    took no foreign id, so the link back was prose in the reason. Now it is a pointer the
+    sibling answers, spelled `<name>:<id>` so the reason still follows after `": "`."""
+    from roadkeep.shipping import superseded
+
+    config = _with_sibling(tmp_path)
+    retire(config, "RK7", reason="Moved to urdido.", superseded_by="urdido: UR3").save()
+    entry = ledger_of(config).by_id()["RK7"]
+    assert entry.task.why == "superseded by urdido:UR3: Moved to urdido."
+    assert superseded(entry.task.why) == "urdido:UR3"
+    # And the local reading is the one it always was.
+    assert superseded("superseded by RK41: Because: of a colon.") == "RK41"
+
+
+def test_retire_refuses_an_id_the_sibling_does_not_hold_and_writes_nothing(tmp_path):
+    config = _with_sibling(tmp_path)
+    before = (config.root / "ROADMAP.md").read_bytes()
+    with pytest.raises(NoSuchReplacement, match="urdido holds no UR99"):
+        retire(config, "RK7", reason="Moved to urdido.", superseded_by="urdido: UR99")
+    assert (config.root / "ROADMAP.md").read_bytes() == before

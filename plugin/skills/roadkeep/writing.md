@@ -214,6 +214,8 @@ status a ledger of shipped work does not state about itself. **And a line that t
 be part of another is neither**: `retire <id> --folds-into <other>` is the third door, where
 this symptom becomes a criterion on the open line that absorbs it and the line leaves, in one
 write — refused where that id has already left, an absorbed line needing somewhere to go.
+A line that moved to another project takes `--superseded-by <name>: <id>`, read in the
+sibling `[projects]` declares, so the pointer resolves instead of living in the reason.
 `ship` is not the way round
 it either way: an outcome filed under ✅ is a shipment, and `Backlog.retired` reads the
 marker. **`amend <id> --add-dep <d>` and `amend <id> --drop-dep <d>` are the narrow doors on
