@@ -1803,6 +1803,144 @@ def set_status(config: Config, task_id: str, marker: str) -> StatusChange:
 
 
 @dataclass(frozen=True, slots=True)
+class Relocated:
+    """One open line taken out from under one block heading and re-placed under another (RK1760).
+
+    :class:`~roadkeep.shipping.Refiled`'s roadmap twin, and two positions for its reason: the
+    line does not keep its number. Everything else it does keep — id, marker, deps, pause and
+    pointer are the same fields re-rendered, and the claim, the queue, a criterion naming the
+    task and the section are all addressed by id, so none of them is opened.
+    """
+
+    task_id: str
+    #: The roadmap as this write leaves it, annotations re-derived.
+    document: Document
+    entry: Entry
+    from_block: str
+    to_block: str
+    #: The line it was filed on, which is the half a caller cannot read off the file after.
+    from_line: int
+    #: Other lines whose dep annotation this write made true again (RK8): a dep on a whole
+    #: block is answered by which lines sit under it, and that is what moved.
+    refreshed: tuple[str, ...] = ()
+
+    @property
+    def moved(self) -> bool:
+        """False where the line was already filed there, and then nothing was written."""
+        return self.from_block != self.to_block
+
+    @property
+    def rendered(self) -> str:
+        return self.entry.raw
+
+    @property
+    def lineno(self) -> int:
+        return self.entry.lineno
+
+    def save(self) -> tuple[Path, ...]:
+        """Write the roadmap and its projections, and answer them (RK1130)."""
+        return self.document.save()
+
+    def events(self, config: Config) -> list[dict[str, object]]:
+        """What became of both blocks: the one left behind can have just been emptied."""
+        from roadkeep.rendering import _event  # noqa: PLC0415 - RK260
+
+        return [
+            _event(self.task_id, block, self.document, config)
+            for block in (self.from_block, self.to_block)
+        ]
+
+    def stated(self, config: Config, wrote: Sequence[Path]) -> str:
+        """Both positions, because the line does not keep its number (RK143's rule)."""
+        from roadkeep.rendering import _event_rows, _staging_rows  # noqa: PLC0415 - RK260
+
+        where = config.relative(config.path("roadmap"))
+        if not self.moved:
+            return f"{self.task_id} unchanged: {where} already files it under Block {self.to_block}"
+        rows = [
+            f"{self.task_id} moved  Block {self.from_block} → Block {self.to_block}  "
+            f"{where}:{self.from_line} → :{self.lineno}",
+            f"  {self.rendered}",
+        ]
+        if self.refreshed:
+            rows.append(f"  refreshed {', '.join(self.refreshed)}")
+        for event in self.events(config):
+            rows += _event_rows(event, "  ")
+        rows += _staging_rows(config.relative(one) for one in wrote)
+        return "\n".join(rows)
+
+    def payload(self, config: Config, wrote: Sequence[Path]) -> dict[str, object]:
+        """The same answer as data, naming both positions."""
+        from roadkeep.rendering import _wrote_json  # noqa: PLC0415 - RK260
+
+        return {
+            "id": self.task_id,
+            "file": config.relative(config.path("roadmap")),
+            "from": {"block": self.from_block, "line": self.from_line},
+            "to": {"block": self.to_block, "line": self.lineno},
+            **_wrote_json(config, wrote),
+            "moved": self.moved,
+            "rendered": self.rendered,
+            "refreshed": list(self.refreshed),
+            "events": self.events(config),
+        }
+
+
+def move(config: Config, task_id: str, *, block: str) -> Relocated:
+    """Re-file one open line under another block heading (RK1760).
+
+    Every other door onto an open line keeps its block — `amend`, `restate`, `renumber` — and
+    `record move` (RK143) reaches only the ledger. So a misfiled line had one exit, `retire`
+    plus `add`: a spent id, a correct section dropped, a departure that never happened and
+    every dep naming the old id broken. Seen in jogarei, two lines filed under the wrong block
+    during a backlog validation, neither moved.
+
+    Removed and re-placed in memory through `place`, so an undeclared label raises
+    :class:`UnknownBlock` over a file still holding every byte, and the line lands after the
+    destination's last one as any write to that block would. A shipped id is refused as not
+    open — `record move` is that door.
+    """
+    backlog = Backlog.load(config)
+    roadmap = backlog.roadmap
+    where = config.relative(config.path("roadmap"))
+    twins = tuple(entry for entry in roadmap.entries if entry.task.id == task_id)
+    if not twins:
+        raise NotOpen(task_id, where, Whereabouts.of(config, task_id))
+    if len(twins) > 1:
+        raise DuplicateId(task_id, where, tuple(entry.lineno for entry in twins))
+    entry = twins[0]
+    # No claim check: the claim is keyed by id and the marker is unchanged, so it survives the
+    # move whole, and a holder re-filing its own line is the common case, not a collision.
+    if entry.task.block == block:
+        return Relocated(
+            task_id=task_id,
+            document=roadmap,
+            entry=entry,
+            from_block=block,
+            to_block=block,
+            from_line=entry.lineno,
+        )
+    carrying = tuple(line.rstrip("\r\n") for line in roadmap.lines[entry.lineno : entry.stop])
+    insertion = place(
+        remove_entry(roadmap, entry),
+        replace(entry.task, block=block),
+        carrying=carrying,
+        role="roadmap",
+        config=config,
+    )
+    derived = refresh(replace(backlog, roadmap=insertion.document))
+    return Relocated(
+        task_id=task_id,
+        document=derived.document,
+        entry=next(e for e in derived.document.entries if e.task.id == task_id),
+        from_block=entry.task.block,
+        to_block=block,
+        from_line=entry.lineno,
+        refreshed=tuple(name for name in derived.changed if name != task_id),
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class Amendment:
     """One line as it now reads, and as it read before (RK65).
 

@@ -134,6 +134,7 @@ WRITES: tuple[tuple[tuple[str, ...], str], ...] = (
     (("status", "RK1", "🛠"), "a marker, and the claim that follows it"),
     (("amend", "RK1", "--why", "Because of a corrected reason."), "the fields that are a fact"),
     (("restate", "RK1", "--symptom", "A first symptom, restated"), "the claim the line is"),
+    (("move", "RK1", "--block", "B"), "the block it is filed under, its id kept (RK1760)"),
     (("claim", "RK1", "--path", "src/roadkeep/authoring.py"), "what this commit owns"),
     (("section", "amend", "RK1", "--replace", "nothing else", "--with", "no other file"), "a live design"),
     (("defer", "RK2", "--reason", "Waiting on something outside."), "the pause that is no departure"),

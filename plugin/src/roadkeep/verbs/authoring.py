@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from roadkeep.authoring import add, amend, filer, restate, set_status
+from roadkeep.authoring import add, amend, filer, move, restate, set_status
 from roadkeep.capturing import stamp
 from roadkeep.config import Config
 from roadkeep.deferring import defer, resume
@@ -198,6 +198,18 @@ def _restate(config: Config, args: argparse.Namespace) -> Result | int:
         return _refused(error)
 
     return answered(restated, config=config)
+
+
+def _move(config: Config, args: argparse.Namespace) -> Result | int:
+    """Re-file one open line under another block (RK1760), writing nothing where it is already
+    there — an unchanged file with a moved mtime reads as an edit to every hook watching it."""
+    try:
+        moved = move(config, args.id, block=args.block)
+        wrote = moved.save() if moved.moved else ()
+    except REFUSALS as error:
+        return _refused(error)
+
+    return answered(moved, config=config, wrote=wrote)
 
 
 def _renumber(config: Config, args: argparse.Namespace) -> Result | int:
@@ -617,6 +629,29 @@ def declare_lines(subcommands: argparse._SubParsersAction) -> None:
         # is a shape argparse already refuses.
         reads_stdin=(Prose(dest="symptom", omitted=False),),
     )
+
+    # The field no door onto an open line reached (RK1760): every one of them keeps the block,
+    # and `record move` re-files a ledger entry, so a misfiled line's only exit spent its id.
+    move_parser = subcommands.add_parser(
+        "move",
+        help="re-file one open line under another block heading, keeping its id",
+        description=(
+            "Removes the line and re-places it under the named heading, after that block's "
+            "last line, keeping id, marker, deps, pause, claim and pointer. The section is "
+            "addressed by id and does not move. Refused for a label no heading declares "
+            "(`block add` writes one) and for an id that is not open (`record move` re-files "
+            "a ledger entry). Reports both positions, because the line does not keep its "
+            "number."
+        ),
+    )
+    move_parser.add_argument("id", help="the open task, e.g. RK7")
+    move_parser.add_argument(
+        "--block",
+        required=True,
+        help="the block label to file it under, e.g. B; refused unless a heading declares it",
+    )
+    move_parser.add_argument("--json", action="store_true", help=_JSON_HELP)
+    move_parser.set_defaults(handler=_move)
 
     renumber_parser = subcommands.add_parser(
         "renumber",

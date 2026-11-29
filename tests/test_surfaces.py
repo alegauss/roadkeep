@@ -314,7 +314,9 @@ def test_every_write_command_is_either_wired_or_exempted():
     # nobody looked at again reads the staging line for the file it landed in.
     # 45 since `validate` (RK1690), wired for `record amend`'s reason: it writes a line under a
     # ledger entry, and the staging line is what a commit recording a verdict reads.
-    assert len(declared) == 45 and len(wired) == 39
+    # 46 since `move` (RK1760), wired for `record move`'s reason: it rewrites the roadmap and
+    # its projections, and the staging line is what a commit re-filing a line reads.
+    assert len(declared) == 46 and len(wired) == 40
 
 
 def test_every_wired_write_reaches_the_one_printer():

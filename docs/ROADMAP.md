@@ -26,8 +26,7 @@
 
 ## Block B — Authoring (insert, never hand-edit)
 
-- 📋 **RK1751** (deps: RK1760) **A task cannot move to another project: it is re-added there by hand and retired here, losing deps, pause and pointer** — Splitting a framework out of a repository carries its open lines with it, and fifteen hand-made moves drop the link a dep or a reader needs. → §RK1751
-- 📋 **RK1760** (deps: —) **An open line filed under the wrong block cannot be moved to another; only retire plus add re-files it** — Retire plus add spends an id, drops a correct section and breaks every dep on it, so a misfiled line stays put and later ships to the wrong ledger heading. → §RK1760
+- 📋 **RK1751** (deps: RK1760 ✅) **A task cannot move to another project: it is re-added there by hand and retired here, losing deps, pause and pointer** — Splitting a framework out of a repository carries its open lines with it, and fifteen hand-made moves drop the link a dep or a reader needs. → §RK1751
 
 ## Block C — Query (consult without reading the file)
 

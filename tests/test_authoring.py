@@ -31,9 +31,11 @@ from roadkeep.authoring import (
     UnknownBlock,
     add,
     amend,
+    move,
     restate,
     set_status,
 )
+from roadkeep.linting import lint
 from roadkeep import sections
 from roadkeep.cli import EXIT_GATE, EXIT_OK, EXIT_USAGE, main
 from roadkeep.config import Config
@@ -3091,3 +3093,112 @@ def test_the_clause_survives_an_amend_and_reaches_the_ledger(tmp_path, monkeypat
     assert "(from: dumont)" in (turing / "ROADMAP.md").read_text(encoding="utf-8")
     assert main(["ship", "T1", "--why", "It works now."]) == 0
     assert "(from: dumont)" in (turing / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+# -- moving an open line to another block (RK1760) -------------------------------
+
+MOVABLE = f"""# Roadmap
+
+## Block A — The model
+
+{FIRST}
+
+- 📋 **RK2** (deps: RK1) **A second symptom** — Because it waits on the first. → §RK2
+
+## Block B — Authoring
+
+- 📋 **RK3** (deps: —) **A third symptom** — Because a block needs a line. → §RK3
+
+## Non-goals
+
+- not a task line, and never reported as one
+"""
+
+MOVABLE_DESIGN = """# Improvements
+
+## Block A — The model
+
+### §RK1 A first design
+
+Why the first one exists.
+
+### §RK2 A second design
+
+Why the second one exists.
+
+## Block B — Authoring
+
+### §RK3 A third design
+
+Why the third one exists.
+"""
+
+MOVABLE_LEDGER = """# Changelog
+
+## Block A — The model
+
+- ✅ **RK9** **A shipped symptom** — Because it landed.
+
+## Block B — Authoring
+"""
+
+
+def _movable(tmp_path: Path) -> Config:
+    return project(tmp_path, MOVABLE, prose=MOVABLE_DESIGN, ledger=MOVABLE_LEDGER)
+
+
+def test_move_refiles_a_line_keeping_its_id_deps_and_dependents(tmp_path):
+    """RK1760. Seen in jogarei: two lines under the wrong block and no door but retire plus
+    add, which spends the id and breaks every dep naming it. Here the line keeps its id, its
+    dependent still resolves, and the section is not touched."""
+    config = _movable(tmp_path)
+    design = (tmp_path / IMPROVEMENTS).read_bytes()
+    moved = move(config, "RK1", block="B")
+    moved.save()
+
+    assert (moved.from_block, moved.to_block, moved.from_line) == ("A", "B", 5)
+    roadmap = config.document("roadmap")
+    by_id = roadmap.by_id()
+    assert by_id["RK1"].task.block == "B" and by_id["RK1"].lineno > by_id["RK3"].lineno
+    assert by_id["RK1"].task.status == "📋" and by_id["RK1"].task.ref == "RK1"
+    assert [dep.render() for dep in by_id["RK2"].task.deps] == ["RK1"]
+    assert (tmp_path / IMPROVEMENTS).read_bytes() == design
+    assert roadmap.render() == source(config)  # round-trips
+    assert lint(config).clean, lint(config).findings
+
+
+def test_move_refuses_an_undeclared_block_and_a_shipped_id_and_writes_nothing(tmp_path):
+    config = _movable(tmp_path)
+    before = source(config)
+    with pytest.raises(UnknownBlock):
+        move(config, "RK1", block="Z")
+    with pytest.raises(NotOpen, match="changelog"):
+        move(config, "RK9", block="B")
+    assert source(config) == before
+
+
+def test_move_to_the_block_it_is_in_writes_nothing(tmp_path, capsys):
+    config = _movable(tmp_path)
+    before = source(config)
+    assert main(["-C", str(tmp_path), "move", "RK1", "--block", "A"]) == EXIT_OK
+    assert "unchanged" in capsys.readouterr().out
+    assert source(config) == before
+
+
+def test_the_move_command_names_both_positions_and_keeps_a_criterion(tmp_path, capsys):
+    """Both positions, because the line does not keep its number; and a criterion naming the
+    task stays attached, being addressed by id."""
+    _movable(tmp_path)
+    where = ["-C", str(tmp_path)]
+    assert main([*where, "declare", "criteria"]) == EXIT_OK
+    assert main(
+        [*where, "criterion", "add", "--task", "RK1", "--lead", "The first one works",
+         "--why", "Because a test says so."]
+    ) == EXIT_OK
+    capsys.readouterr()
+    assert main([*where, "move", "RK1", "--block", "B", "--json"]) == EXIT_OK
+    got = json.loads(capsys.readouterr().out)
+    assert got["from"] == {"block": "A", "line": 5} and got["to"]["block"] == "B"
+    assert got["moved"] and got["wrote"] == [ROADMAP]
+    assert main([*where, "criterion", "list", "--task", "RK1", "--json"]) == EXIT_OK
+    assert "The first one works" in capsys.readouterr().out
