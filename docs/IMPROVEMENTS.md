@@ -93,8 +93,7 @@ hand-edits the config.
 nothing; a declared `git` sibling resolves through the user file's path offline; a name
 only the user file holds stays undeclared.
 
-Pairs with RK1761: that one makes the missing table visible, this one makes it one
-command.
+RK1761 made the missing table visible; this makes it one command.
 
 ## Block B — Authoring
 
