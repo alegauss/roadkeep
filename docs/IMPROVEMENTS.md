@@ -92,13 +92,14 @@ name is not declared falls through to the generic free-text resolution. A dep sp
 exactly as a sibling dep and a sentence like "waits on the vendor" read the same.
 
 **What it should do.**
-- A dep matching the sibling spelling (`<word>: <id>`) whose name `[projects]` does not declare resolves as unresolvable with its own detail: "`turing` is not a project `[projects]` declares — `[projects.turing] path = "…"` or `git = "…"` makes this dep answer". The door is the same one `add --to` already names (authoring.py, RK1751).
+- A dep `<word>: <id>` whose name `[projects]` does not declare, and whose part after the colon is one id-shaped token or range, resolves as unresolvable with its own detail: "`turing` is not a project `[projects]` declares — `[projects.turing] path = "…"` or `git = "…"` makes this dep answer", the door `add --to` names (RK1751).
 - `lint` files it as a finding (`dep.sibling-undeclared`), once per name, not per line.
 - `add --dep` and `amend --add-dep` say it at write time, without refusing.
 - `pick`'s `stalled` entry carries the same reason.
 
-**Test.** `x: X1` with no `[projects]`: `deps` and `lint` name `[projects.x]`; declared
-against a ledger shipping X1, the line is ready.
+**Test.** `x: X1` with no `[projects]`: `deps` and `lint` name `[projects.x]`; `x: waits
+on the API` stays free text with no finding; declared against a ledger shipping X1, the
+line is ready.
 
 ### §RK1762 Declaring a sibling is a verb, once per machine
 
@@ -110,16 +111,16 @@ machine-specific while the file is committed. No verb writes the table, so the a
 hand-edits the config.
 
 **What it should do.**
-- A verb, `roadkeep project add <name> (--path P | --git URL [--ref R])`, plus `project list` and `project drop <name>`. It writes the table, checks at write time that the target is a roadkeep project (its `roadkeep.toml` and ledger answer, with the prefix it reports), and refuses a name already declared. `project list` shows each sibling and whether it answers now. MCP tools follow the usual naming.
-- A user-level declaration (`~/.roadkeep/projects.toml`, same keys) that every project on the machine reads after its own `[projects]`, so `turing` is declared once per machine and a committed `roadkeep.toml` holds no absolute path. The project's own table wins on conflict; `project list` says which file answered each name.
+- A verb, `roadkeep project add <name> (--path P | --git URL [--ref R])`, plus `project list` and `project drop <name>`. It writes the table, a path relative to the root, checks that the target is a roadkeep project (its `roadkeep.toml` and ledger answer, with its prefix), and refuses a name already declared. `project list` shows whether each sibling answers now.
+- A user-level file (`~/.roadkeep/projects.toml`) that only **locates**: a `path` for a name the committed `[projects]` declares, ideally with `git`. It never declares a name, or `lint` and every dep would answer differently on the author's machine and in CI. `project list` says which file gave each path.
 - `config` and `describe` show the merged view.
 
-**Test.** `project add` round-trips through the config parser; a refused target (not
-roadkeep) writes nothing; a dep resolves through the user file alone, and the project
-table overrides it.
+**Test.** `project add` round-trips through the config parser; a refused target writes
+nothing; a declared `git` sibling resolves through the user file's path offline; a name
+only the user file holds stays undeclared.
 
-Pairs with the line on undeclared names: that one makes the missing table visible, this
-one makes it one command.
+Pairs with RK1761: that one makes the missing table visible, this one makes it one
+command.
 
 ## Block B — Authoring
 
