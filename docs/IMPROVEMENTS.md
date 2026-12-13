@@ -75,6 +75,52 @@ already written, not authorship.
 
 ## Block A — The model
 
+### §RK1761 A dep on an undeclared sibling names the missing table
+
+**Where it happened.** An adopter (a website project) filed `dumont: D382` and `turing:
+T1479` on two lines, the spelling RK1716 resolves. Its `roadkeep.toml` declares no
+`[projects]`. Both products shipped the ids, yet `deps`, `pick` and `claim` kept
+answering "unresolvable … outside the backlog: nothing here will ever mark this done",
+`blocked-outside`.
+
+`lint` was clean, `amend --add-dep` wrote silently, and the session dropped the dep by
+hand, believing RK1716 unshipped. Declaring `[projects.turing] path = "…"` made the same
+line `ready` at once.
+
+**Why.** `Backlog._resolve_external` (backlog.py) tries `_resolve_sibling`, and when the
+name is not declared falls through to the generic free-text resolution. A dep spelled
+exactly as a sibling dep and a sentence like "waits on the vendor" read the same.
+
+**What it should do.**
+- A dep matching the sibling spelling (`<word>: <id>`) whose name `[projects]` does not declare resolves as unresolvable with its own detail: "`turing` is not a project `[projects]` declares — `[projects.turing] path = "…"` or `git = "…"` makes this dep answer". The door is the same one `add --to` already names (authoring.py, RK1751).
+- `lint` files it as a finding (`dep.sibling-undeclared`), once per name, not per line.
+- `add --dep` and `amend --add-dep` say it at write time, without refusing.
+- `pick`'s `stalled` entry carries the same reason.
+
+**Test.** `x: X1` with no `[projects]`: `deps` and `lint` name `[projects.x]`; declared
+against a ledger shipping X1, the line is ready.
+
+### §RK1762 Declaring a sibling is a verb, once per machine
+
+**Where it happened.** Four projects on one machine (a design-system parent, two sites,
+and products they depend on) all name the same two siblings, `turing` and `dumont`. Each
+one needs its own hand-written `[projects.turing]` table in `roadkeep.toml`, and the
+products live in version worktrees behind a `latest` junction, so the path is
+machine-specific while the file is committed. No verb writes the table, so the agent
+hand-edits the config.
+
+**What it should do.**
+- A verb, `roadkeep project add <name> (--path P | --git URL [--ref R])`, plus `project list` and `project drop <name>`. It writes the table, checks at write time that the target is a roadkeep project (its `roadkeep.toml` and ledger answer, with the prefix it reports), and refuses a name already declared. `project list` shows each sibling and whether it answers now. MCP tools follow the usual naming.
+- A user-level declaration (`~/.roadkeep/projects.toml`, same keys) that every project on the machine reads after its own `[projects]`, so `turing` is declared once per machine and a committed `roadkeep.toml` holds no absolute path. The project's own table wins on conflict; `project list` says which file answered each name.
+- `config` and `describe` show the merged view.
+
+**Test.** `project add` round-trips through the config parser; a refused target (not
+roadkeep) writes nothing; a dep resolves through the user file alone, and the project
+table overrides it.
+
+Pairs with the line on undeclared names: that one makes the missing table visible, this
+one makes it one command.
+
 ## Block B — Authoring
 
 ## Block C — Query

@@ -228,7 +228,7 @@ The table below is **not written by hand**: `roadkeep export --readme` derives i
 
 | Block | Open | Shipped | Retired |
 | --- | --- | --- | --- |
-| A — The model (a task is data before it is a line) | 0 | 46 | 2 |
+| A — The model (a task is data before it is a line) | 2 | 46 | 2 |
 | B — Authoring (insert, never hand-edit) | 0 | 242 | 2 |
 | C — Query (consult without reading the file) | 0 | 207 | 7 |
 | D — The gate | 0 | 319 | 7 |
@@ -242,7 +242,11 @@ The table below is **not written by hand**: `roadkeep export --readme` derives i
 | L — Product sites on the package | 0 | 2 | 0 |
 | M — Codex integration (one engine, host-specific adapters) | 2 | 8 | 0 |
 | N — Branches (one backlog across parallel branches) | 0 | 7 | 0 |
-| **Total** | 2 | 1233 | 24 |
+| **Total** | 4 | 1233 | 24 |
+
+**Next ready:**
+
+- 📋 **RK1761** (deps: —) **A sibling-shaped dep whose name [projects] does not declare reads as free text, with no remedy** — A project waits on a shipped sibling task with nothing pointing at the one table that would resolve it. → §RK1761
 <!-- roadkeep:end -->
 
 Open work is in

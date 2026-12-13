@@ -24,6 +24,9 @@
 
 ## Block A — The model (a task is data before it is a line)
 
+- 📋 **RK1761** (deps: —) **A sibling-shaped dep whose name [projects] does not declare reads as free text, with no remedy** — A project waits on a shipped sibling task with nothing pointing at the one table that would resolve it. → §RK1761
+- 📋 **RK1762** (deps: —) **Every project hand-writes the same sibling table in roadkeep.toml, and nothing writes or checks it** — One sibling used by four projects is four hand edits of machine-specific paths in committed files. → §RK1762
+
 ## Block B — Authoring (insert, never hand-edit)
 
 ## Block C — Query (consult without reading the file)
