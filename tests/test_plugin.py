@@ -567,11 +567,14 @@ def test_the_payload_passes_the_loaders_own_validator(tmp_path):
     assert code == 0, reported
 
     # A clean run prints one line about the manifest and nothing about the surfaces, so that
-    # pass is no evidence it read one. This is: the same command, the same tree, one surface
-    # broken the way RK331 was broken — a plain scalar with a colon in it.
+    # pass is no evidence it read one. This is: the same command, the same tree, one surface's
+    # frontmatter broken. Not the way RK331 was broken any more — a plain scalar with a colon
+    # in it — because the validator stopped refusing that (measured on Claude Code 2.1.336, a
+    # pass), and a control the reader accepts proves nothing. An unterminated quote is a parse
+    # error to every YAML reader, so this holds whichever one the validator ships next.
     broken = payload / "commands" / "lint.md"
     broken.write_text(
-        broken.read_text(encoding="utf-8").replace("description: Check", "description: Check: "),
+        broken.read_text(encoding="utf-8").replace("description: Check", 'description: "Check'),
         encoding="utf-8",
     )
     code, reported = validate(payload)
