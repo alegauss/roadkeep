@@ -416,6 +416,11 @@ class Insertion:
     #: corpus rule is about — and the two commands that show the rest are different. Zero on a
     #: block whose only other line is the one just filed, which this deliberately excludes.
     near_open: int = 0
+    #: Each sibling name this line's deps spell and `[projects]` does not declare (RK1761).
+    #: Said and never refused: the table may be the next edit, and a refusal would order two
+    #: edits for nobody — but written silently, the dep reads as free text until somebody
+    #: drops it believing the other project never shipped.
+    undeclared: tuple[str, ...] = ()
 
     @property
     def rendered(self) -> str:
@@ -544,6 +549,7 @@ class Insertion:
             # Beside the line and not instead of it: the `add` succeeded, and what this reports
             # is a sentence somewhere else that has just stopped being true (RK431).
             rows.append(f"  promise  {self.promise.sentence}")
+        rows += _undeclared_rows(self.undeclared)
         if self.near:
             # The read the skill puts before a proposal, handed back at the one moment nothing
             # is spent but an id (RK1370). Labelled once and the rows under it, which is how
@@ -636,6 +642,9 @@ class Insertion:
             # Null on almost every add, and the whole point when it is not (RK431): the id
             # below the one just written was a sentence, not a line.
             "promise": _promise_json(self.promise),
+            # Each sibling name a dep spells and `[projects]` does not declare (RK1761): `[]`
+            # and never omitted, so a client tells "declared" from "older build".
+            "undeclared": list(self.undeclared),
             # The delivered entries this symptom shares a word with (RK1370), as the rows show
             # them. `[]` and never omitted, for `undone_by`'s reason one file over: a consumer
             # reading a missing key cannot tell "nothing is near" from "this build is older",
@@ -1024,6 +1033,7 @@ def add(
         near=shown,
         near_recorded=recorded,
         near_open=open_lines,
+        undeclared=_undeclared(config, insertion.entry.task.deps),
     )
 
 
@@ -2204,6 +2214,9 @@ class Amendment:
     #: Every path this write took, projections included (RK1130) — the list a `git add --`
     #: takes, so the report a caller composes a commit from can name the file it refreshed.
     wrote: tuple[Path, ...] = ()
+    #: Each sibling name the deps this write gave the line spell and `[projects]` does not
+    #: declare (RK1761) — :attr:`Insertion.undeclared`'s pair, empty where deps did not move.
+    undeclared: tuple[str, ...] = ()
 
     @property
     def changed(self) -> tuple[str, ...]:
@@ -2269,6 +2282,7 @@ class Amendment:
         ]
         if self.refreshed:
             rows.append(f"  derived  {', '.join(self.refreshed)} (dep annotations re-derived)")
+        rows += _undeclared_rows(self.undeclared)
         rows += _staging_rows(config.relative(one) for one in self.wrote)
         return "\n".join(rows)
 
@@ -2290,8 +2304,28 @@ class Amendment:
                 for name, value in self.was.items()
             },
             "refreshed": list(self.refreshed),
+            "undeclared": list(self.undeclared),
             **_wrote_json(config, self.wrote),
         }
+
+
+def _undeclared(config: Config, deps: Sequence[Dep]) -> tuple[str, ...]:
+    """The sibling names these deps spell that `[projects]` does not declare (RK1761)."""
+    from roadkeep.backlog import undeclared_sibling  # noqa: PLC0415 - RK260
+
+    found: list[str] = []
+    for dep in deps:
+        name = undeclared_sibling(config, dep)
+        if name is not None and name not in found:
+            found.append(name)
+    return tuple(found)
+
+
+def _undeclared_rows(names: Sequence[str]) -> list[str]:
+    """One row per undeclared sibling, in the sentence every reader prints (RK1761)."""
+    from roadkeep.backlog import undeclared_detail  # noqa: PLC0415 - RK260
+
+    return [f"  sibling  {undeclared_detail(name)}" for name in names]
 
 
 def _regrouped(
@@ -2484,6 +2518,16 @@ def amend(
         entry=next(e for e in derived.document.entries if e.lineno == entry.lineno),
         before=entry.task,
         refreshed=tuple(name for name in derived.changed if name != task_id),
+        # Only the deps this call introduced: a name the line already carried was said when
+        # it was written, and `lint` holds it since.
+        undeclared=_undeclared(
+            config,
+            [
+                one
+                for one in updated.deps
+                if one.id not in {had.id for had in entry.task.deps}
+            ],
+        ),
     )
 
 

@@ -46,8 +46,10 @@ def test_the_count_the_task_argued_from_is_re_readable_and_was_one_short():
     # Nineteen since RK1168, and by the same arithmetic one relation deeper: the citation grew a
     # second answer — an address that resolves into the *other* prose file — which cost a code
     # and no resolver at all, the index it is read against being the one already built.
-    assert sum(len(relation.answers) for relation in RELATIONS) == 19
-    assert len(familied()) == 19 + len(ELSEWHERE)
+    # Twenty since RK1761: a sibling dep whose name `[projects]` does not declare, the dep
+    # relation's fifth answer, read through the resolver it already had.
+    assert sum(len(relation.answers) for relation in RELATIONS) == 20
+    assert len(familied()) == 20 + len(ELSEWHERE)
 
 
 def test_the_queue_and_the_deps_share_one_resolver():

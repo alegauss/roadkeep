@@ -359,6 +359,9 @@ PREVENTION: tuple[Prevented, ...] = (
     Prevented("ref.unresolved", "gate", because=MEANT),
     Prevented("ref.missing", "gate", because=MEANT),
     Prevented("deps.block", "gate", because=MEANT),
+    # RK1761. `add --dep` and `amend --add-dep` say it at write time and do not refuse: the
+    # table may be about to be declared, and a refusal would order the two edits for nobody.
+    Prevented("deps.sibling-undeclared", "gate", because=MEANT),
     Prevented("deps.collective", "gate", because=MEANT),
     # RK1287. `MEANT` for `deps.collective`'s reason exactly: it is a note and not a defect,
     # said because a report that omits without saying so reads as one that covered

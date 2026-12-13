@@ -3253,6 +3253,49 @@ def _across(config: Config, documents: dict[str, Document]) -> list[Finding]:
             )
 
     out.extend(_cycles(backlog, file))
+    out.extend(_undeclared_siblings(config, roadmap, file))
+    return out
+
+
+def _undeclared_siblings(config: Config, roadmap: Document, file: str) -> list[Finding]:
+    """A sibling dep whose name `[projects]` does not declare, once per name (RK1761).
+
+    Every other external dep falls through `_deps` on purpose — waiting on work this backlog
+    does not track is a fact, not a defect. This one is a defect: the spelling is RK1716's, the
+    ledger that answers it exists, and the one thing missing is a table in this project's own
+    configuration. Measured: an adopter's `lint` was clean while two shipped product ids read
+    as *outside the backlog*, and the session dropped both deps by hand.
+
+    **Once per name and not per line**, because the remedy is per name: ten lines waiting on
+    `turing` are one table, and ten findings would read as ten things to fix. Filed on the
+    first line that spells it, with the count of the rest. Offline-safe, which `lint` must be:
+    this asks what the configuration declares and never what the sibling's ledger says.
+    """
+    from roadkeep.backlog import undeclared_detail, undeclared_sibling  # noqa: PLC0415
+
+    first: dict[str, tuple[int, str]] = {}
+    counted: dict[str, int] = {}
+    for entry in roadmap.entries:
+        for dep in entry.task.deps:
+            name = undeclared_sibling(config, dep)
+            if name is None:
+                continue
+            first.setdefault(name, (entry.lineno, entry.task.id))
+            counted[name] = counted.get(name, 0) + 1
+    out: list[Finding] = []
+    for name, (lineno, task_id) in first.items():
+        more = counted[name] - 1
+        also = f" ({more} more dep{'s' if more != 1 else ''} name it)" if more else ""
+        out.append(
+            Finding(
+                "deps.sibling-undeclared",
+                file,
+                f"waits on {name}, which reads as a sibling dep and resolves as nothing: "
+                f"{undeclared_detail(name)}{also}",
+                lineno,
+                task_id,
+            )
+        )
     return out
 
 

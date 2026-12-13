@@ -1426,6 +1426,21 @@ _TABLE: Mapping[str, _Rule] = {
         "read what the block dep resolves to — its members, or the standing that says "
         "nothing is filed under the label — before the line is picked",
     ),
+    # RK1761. The edit is a config line no verb writes yet, so the first door is the read that
+    # names the table, and the second is the case where the colon was prose after all.
+    "deps.sibling-undeclared": _decide(
+        "the dep is spelled as another project's id and `[projects]` declares no such "
+        "project, so it resolves as nothing:",
+        (
+            ("deps", "{id}"),
+            "read the table it names, then declare it in roadkeep.toml — "
+            '`[projects.<name>] path = "…"` or `git = "…"`',
+        ),
+        (
+            ("amend", "{id}", "--dep", BLANK),
+            "the dep was never another project's id; restate it as what it meant",
+        ),
+    ),
     "deps.cycle": _compose(
         ("amend", "{id}", "--dep", BLANK),
         "the deps close a loop, so no order starts it; one of them is the edge to cut",

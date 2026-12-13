@@ -59,6 +59,7 @@
 - ✅ **RK1724** **Shipping a task says nothing about the sibling tasks it unblocks** — A ship names each sibling line it unblocked, and the sibling's session start names each ready line whose foreign dep shipped, offline from a checkout or the cache.
 - ✅ **RK1723** **A line filed from another project reads exactly like one filed at home** — An add from another governed project writes (from: <project>) on the line; list --foreign lists those lines, and amend --reviewed drops the clause.
   checked **A foreign line says where it came from until reviewed** An add from a second governed project writes the from clause and one from inside writes none; foreign lists it until reviewed; it survives amend and ship.
+- ✅ **RK1761** **A sibling-shaped dep whose name [projects] does not declare reads as free text, with no remedy** — A sibling dep on an undeclared name now names its [projects] table in deps and pick; lint files deps.sibling-undeclared once per name; add and amend warn.
 
 ## Block B — Authoring
 

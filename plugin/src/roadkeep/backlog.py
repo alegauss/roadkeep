@@ -665,7 +665,9 @@ class Backlog:
         reason, so the dependent is held and says why — never shipped by default.
 
         None for every external dep that does not name a declared sibling, which keeps the
-        free text it always was.
+        free text it always was — **except** one spelled exactly as a sibling dep whose name
+        nothing declares (RK1761): that one is still unresolvable, and says which table
+        would make it answer instead of reading as a sentence about a vendor.
         """
         found = _SIBLING.match(dep.id)
         if found is None:
@@ -673,7 +675,10 @@ class Backlog:
         name = found["name"]
         declared = next((one for one in self.config.projects if one.name == name), None)
         if declared is None:
-            return None
+            undeclared = undeclared_sibling(self.config, dep)
+            if undeclared is None:
+                return None
+            return Resolution(dep, kind, DepStatus.UNRESOLVABLE, undeclared_detail(undeclared))
         other = _sibling(declared)
         if isinstance(other, str):
             return Resolution(dep, kind, DepStatus.UNRESOLVABLE, f"{name}: {other}")
@@ -901,6 +906,39 @@ def _present(config: Config, role: str) -> Document | None:
 #: `[projects]` accepts, so a free-text dep whose words happen to end in a colon matches only
 #: where that word is a sibling somebody declared.
 _SIBLING = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9_.\-]*):\s*(?P<what>\S.*)$")
+
+#: What follows the colon where `<name>: <what>` is a sibling dep and not a sentence (RK1761):
+#: one id, or a range of them, in the uppercase family every prefix is (`_PREFIX_RE`). Narrower
+#: than :data:`_SIBLING`, which matches any `word: text` — so `vendor: waits on the API` and
+#: `node: v20` stay the free text they were, and only `turing: T1479` is asked about a table.
+_SIBLING_ID = re.compile(
+    r"^[A-Z][A-Z0-9]{0,7}?[0-9]+[a-z]?(?:\s*[-–—]\s*[A-Z]{0,8}[0-9]+[a-z]?)?$"
+)
+
+
+def undeclared_sibling(config: Config, dep: Dep) -> str | None:
+    """The sibling name a dep spells and `[projects]` does not declare, else None (RK1761).
+
+    Measured in an adopting site: `turing: T1479` with no `[projects]` answered *outside the
+    backlog* for as long as the session ran, `lint` was clean, and the dep was dropped by hand
+    in the belief that the product had not shipped it — which it had. The spelling was right
+    and the table was missing, and nothing said which.
+    """
+    found = _SIBLING.match(dep.id)
+    if found is None or not _SIBLING_ID.match(found["what"].strip()):
+        return None
+    name = found["name"]
+    if any(one.name == name for one in config.projects):
+        return None
+    return name
+
+
+def undeclared_detail(name: str) -> str:
+    """The one sentence every reader prints for an undeclared sibling (RK1761)."""
+    return (
+        f"{name} is not a project [projects] declares — "
+        f'[projects.{name}] path = "…" or git = "…" makes this dep answer'
+    )
 
 #: Each sibling's backlog, keyed by the directory it was read from and held while none of the
 #: files it was read from changed: a `pick` resolving fifty lines that wait on one sibling

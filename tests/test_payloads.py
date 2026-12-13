@@ -759,6 +759,8 @@ RECORDS: dict[str, dict[str, str | None]] = {
         # And what it holds open (RK1495), counted apart because a duplicate of shipped work
         # wastes a task and a duplicate of open work wastes two sessions at once.
         "near_open": "near_open",
+        # Each sibling name a dep spells that `[projects]` does not declare (RK1761).
+        "undeclared": "undeclared",
     },
     "StatusChange": {
         "document": None,
@@ -774,6 +776,7 @@ RECORDS: dict[str, dict[str, str | None]] = {
         "before": "was",
         "refreshed": "refreshed",
         "wrote": "wrote",
+        "undeclared": "undeclared",
     },
     "Restatement": {
         "document": None,

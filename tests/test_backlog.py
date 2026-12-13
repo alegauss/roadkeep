@@ -1033,10 +1033,11 @@ def test_an_id_the_sibling_never_filed_is_unresolvable_and_never_unknown(tmp_pat
     assert detail.startswith("turing: ")
 
 
-def test_a_name_no_table_declares_stays_free_text(tmp_path):
+def test_a_name_no_table_declares_names_the_table_that_would_answer_it(tmp_path):
+    """RK1761: still unresolvable, but no longer read as a sentence about a vendor."""
     status, detail = _answers(siblings(tmp_path))["RK12"]
     assert status is DepStatus.UNRESOLVABLE
-    assert "outside the backlog" in detail
+    assert "[projects.elsewhere]" in detail and "outside the backlog" not in detail
 
 
 def test_pick_offers_the_line_whose_sibling_shipped_and_holds_the_open_one(tmp_path):
@@ -1080,6 +1081,72 @@ def test_the_sibling_is_read_and_never_written_and_nothing_here_is_annotated(tmp
     from roadkeep.linting import lint
 
     assert not [f for f in lint(config).findings if f.code == "deps.stale"]
+
+
+# -- a sibling dep on a name nothing declares (RK1761) ------------------------------
+
+
+def undeclared(tmp_path: Path) -> Config:
+    """No `[projects]` at all: two lines spell `x: X1`, one `x: waits on the API`, one
+    `node: v20` — the first is a sibling dep and the other two are sentences."""
+    write_project(
+        tmp_path,
+        "## Block A — The model\n"
+        + line("RK9", "x: X1")
+        + line("RK10", "x: X1–X4")
+        + line("RK11", "x: waits on the API")
+        + line("RK12", "node: v20"),
+        changelog="## Block A — The model\n" + shipped("RK1"),
+    )
+    return Config.discover(tmp_path)
+
+
+def test_an_undeclared_sibling_dep_names_its_table_in_deps(tmp_path):
+    answers = _answers(undeclared(tmp_path))
+    assert answers["RK9"][0] is DepStatus.UNRESOLVABLE
+    assert "[projects.x]" in answers["RK9"][1]
+    assert "[projects.x]" in answers["RK10"][1]
+
+
+def test_prose_after_a_colon_stays_free_text(tmp_path):
+    answers = _answers(undeclared(tmp_path))
+    assert "outside the backlog" in answers["RK11"][1]
+    assert "outside the backlog" in answers["RK12"][1]
+
+
+def test_lint_files_an_undeclared_sibling_once_per_name(tmp_path):
+    from roadkeep.linting import lint
+
+    found = [
+        f for f in lint(undeclared(tmp_path)).findings if f.code == "deps.sibling-undeclared"
+    ]
+    assert len(found) == 1
+    assert found[0].id == "RK9"
+    assert "[projects.x]" in found[0].message and "1 more dep name it" in found[0].message
+
+
+def test_declared_against_a_ledger_that_shipped_it_the_line_is_ready(tmp_path):
+    from roadkeep.linting import lint
+
+    config = siblings(tmp_path)
+    found = [f for f in lint(config).findings if f.code == "deps.sibling-undeclared"]
+    assert [f.id for f in found] == ["RK12"]  # `elsewhere`, never the declared `turing`
+    backlog = Backlog.load(config)
+    (rk9,) = [e for e in backlog.roadmap.entries if e.task.id == "RK9"]
+    assert backlog.readiness(rk9.task) is Readiness.READY
+
+
+def test_add_and_amend_say_it_at_write_time_without_refusing(tmp_path):
+    from roadkeep.authoring import add, amend
+
+    config = undeclared(tmp_path)
+    added = add(config, block="A", symptom="Something waits", why="It waits.", deps=["y: Y2"])
+    assert added.undeclared == ("y",)
+    assert "[projects.y]" in added.added(config, None, False)
+    amended = amend(config, "RK11", add_deps=["z: Z7"])
+    assert amended.undeclared == ("z",)
+    assert "[projects.z]" in amended.stated(config)
+    assert amended.payload(config)["undeclared"] == ["z"]
 
 
 # -- a sibling known only by its git remote (RK1716) --------------------------------

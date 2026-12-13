@@ -75,32 +75,6 @@ already written, not authorship.
 
 ## Block A — The model
 
-### §RK1761 A dep on an undeclared sibling names the missing table
-
-**Where it happened.** An adopter (a website project) filed `dumont: D382` and `turing:
-T1479` on two lines, the spelling RK1716 resolves. Its `roadkeep.toml` declares no
-`[projects]`. Both products shipped the ids, yet `deps`, `pick` and `claim` kept
-answering "unresolvable … outside the backlog: nothing here will ever mark this done",
-`blocked-outside`.
-
-`lint` was clean, `amend --add-dep` wrote silently, and the session dropped the dep by
-hand, believing RK1716 unshipped. Declaring `[projects.turing] path = "…"` made the same
-line `ready` at once.
-
-**Why.** `Backlog._resolve_external` (backlog.py) tries `_resolve_sibling`, and when the
-name is not declared falls through to the generic free-text resolution. A dep spelled
-exactly as a sibling dep and a sentence like "waits on the vendor" read the same.
-
-**What it should do.**
-- A dep `<word>: <id>` whose name `[projects]` does not declare, and whose part after the colon is one id-shaped token or range, resolves as unresolvable with its own detail: "`turing` is not a project `[projects]` declares — `[projects.turing] path = "…"` or `git = "…"` makes this dep answer", the door `add --to` names (RK1751).
-- `lint` files it as a finding (`dep.sibling-undeclared`), once per name, not per line.
-- `add --dep` and `amend --add-dep` say it at write time, without refusing.
-- `pick`'s `stalled` entry carries the same reason.
-
-**Test.** `x: X1` with no `[projects]`: `deps` and `lint` name `[projects.x]`; `x: waits
-on the API` stays free text with no finding; declared against a ledger shipping X1, the
-line is ready.
-
 ### §RK1762 Declaring a sibling is a verb, once per machine
 
 **Where it happened.** Four projects on one machine (a design-system parent, two sites,

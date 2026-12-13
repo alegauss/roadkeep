@@ -78,7 +78,13 @@ RELATIONS: tuple[Relation, ...] = (
         # The em dash a rendered line carries where a task waits on nothing (`NO_DEPS`).
         empty="—",
         resolver="roadkeep.backlog.Backlog.resolve_dep",
-        answers=("deps.unknown", "deps.retired", "deps.cycle", "deps.block"),
+        answers=(
+            "deps.unknown",
+            "deps.retired",
+            "deps.cycle",
+            "deps.block",
+            "deps.sibling-undeclared",
+        ),
     ),
     Relation(
         name="pointer",
