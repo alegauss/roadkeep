@@ -3462,3 +3462,69 @@ def test_without_a_terminal_nothing_is_asked(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     monkeypatch.setattr("builtins.input", refuses)
     assert main(["-C", str(tmp_path), "init"]) == EXIT_OK
+
+
+# -- a sibling project, declared by a verb (RK1762) ----------------------------------
+
+
+def _pair(tmp_path: Path) -> tuple[Path, Path]:
+    """Two scaffolded projects side by side: `here` (H) and its sibling `turing` (T)."""
+    here, turing = tmp_path / "here", tmp_path / "turing"
+    for root, prefix in ((here, "H"), (turing, "T")):
+        root.mkdir()
+        assert main(["-C", str(root), "init", "--prefix", prefix]) == EXIT_OK
+    return here, turing
+
+
+def test_project_add_writes_a_relative_path_the_parser_reads_back(tmp_path, capsys):
+    here, _ = _pair(tmp_path)
+    capsys.readouterr()
+    assert main(["-C", str(here), "project", "add", "turing", "--path", "../turing", "--json"]) == EXIT_OK
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["prefix"] == "T" and answer["spelled"] == ['path = "../turing"']
+    (sibling,) = Config.discover(here).projects
+    assert sibling.name == "turing" and sibling.path == (tmp_path / "turing").resolve()
+
+
+def test_a_target_that_is_not_a_roadkeep_project_writes_nothing(tmp_path):
+    here, _ = _pair(tmp_path)
+    (tmp_path / "plain").mkdir()
+    before = (here / "roadkeep.toml").read_bytes()
+    assert main(["-C", str(here), "project", "add", "plain", "--path", "../plain"]) != EXIT_OK
+    assert main(["-C", str(here), "project", "add", "gone", "--path", "../gone"]) != EXIT_OK
+    assert (here / "roadkeep.toml").read_bytes() == before
+
+
+def test_a_name_already_declared_is_refused(tmp_path):
+    here, _ = _pair(tmp_path)
+    assert main(["-C", str(here), "project", "add", "turing", "--path", "../turing"]) == EXIT_OK
+    before = (here / "roadkeep.toml").read_bytes()
+    assert main(["-C", str(here), "project", "add", "turing", "--path", "../turing"]) != EXIT_OK
+    assert (here / "roadkeep.toml").read_bytes() == before
+
+
+def test_drop_after_add_leaves_the_config_byte_identical(tmp_path):
+    here, _ = _pair(tmp_path)
+    before = (here / "roadkeep.toml").read_bytes()
+    assert main(["-C", str(here), "project", "add", "turing", "--path", "../turing"]) == EXIT_OK
+    assert main(["-C", str(here), "project", "drop", "turing"]) == EXIT_OK
+    assert (here / "roadkeep.toml").read_bytes() == before
+
+
+def test_a_dotted_name_stays_one_sibling(tmp_path):
+    here, _ = _pair(tmp_path)
+    assert main(["-C", str(here), "project", "add", "viglet.turing", "--path", "../turing"]) == EXIT_OK
+    assert [one.name for one in Config.discover(here).projects] == ["viglet.turing"]
+
+
+def test_project_list_says_whether_each_sibling_answers(tmp_path, capsys):
+    here, turing = _pair(tmp_path)
+    assert main(["-C", str(here), "project", "add", "turing", "--path", "../turing"]) == EXIT_OK
+    capsys.readouterr()
+    assert main(["-C", str(here), "project", "list", "--json"]) == EXIT_OK
+    (row,) = json.loads(capsys.readouterr().out)["projects"]
+    assert row["answers"] and row["prefix"] == "T"
+    (turing / "roadkeep.toml").unlink()
+    assert main(["-C", str(here), "project", "list", "--json"]) == EXIT_OK
+    (row,) = json.loads(capsys.readouterr().out)["projects"]
+    assert not row["answers"] and row["reason"]

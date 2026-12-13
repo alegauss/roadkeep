@@ -316,7 +316,9 @@ def test_every_write_command_is_either_wired_or_exempted():
     # ledger entry, and the staging line is what a commit recording a verdict reads.
     # 46 since `move` (RK1760), wired for `record move`'s reason: it rewrites the roadmap and
     # its projections, and the staging line is what a commit re-filing a line reads.
-    assert len(declared) == 46 and len(wired) == 40
+    # 48 since `project add` and `project drop` (RK1762), wired for `govern`'s reason: the one
+    # file each writes is `roadkeep.toml`, and a sibling moved there changes what a dep answers.
+    assert len(declared) == 48 and len(wired) == 42
 
 
 def test_every_wired_write_reaches_the_one_printer():

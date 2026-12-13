@@ -506,8 +506,9 @@ def test_every_declared_answer_names_a_flag_its_verb_actually_has():
 #: and not the oversight, so what tells that answer from a declaration is how many verbs have
 #: the shape — which is a number nothing could report while two of these raised it inside a
 #: handler, where no reader of a declaration looks. `declare` is the third (RK1652), and the
-#: one whose answers are a positional and a flag.
-REQUIRED = {"criterion add": 2, "cost": 7, "declare": 2}
+#: one whose answers are a positional and a flag. `project add` is the fourth (RK1762): a
+#: sibling is read from a checkout or a remote, and a call naming neither has nowhere to look.
+REQUIRED = {"criterion add": 2, "cost": 7, "declare": 2, "project add": 2}
 
 #: What each of them needs before a bare call is missing **only** a subject. `criterion add`
 #: takes a lead and a reason argparse refuses first, and a refusal about those would be this
@@ -516,6 +517,7 @@ FILLED = {
     "criterion add": ["--lead", "Unplaced", "--why", "Nowhere yet."],
     "cost": [],
     "declare": [],
+    "project add": ["turing"],
 }
 
 
@@ -601,13 +603,22 @@ def test_the_rows_are_the_subjects_the_caller_in_front_of_the_run_can_pass(capsy
     served = {one.command: one for one in TOOLS}
     parser = build_parser()
     for command, count in REQUIRED.items():
-        tool = served[command]
-        exposed = tool.exposed(config)
-        provenance.reachable(exposed, command)
+        # A verb this surface does not serve (`project add`, RK1762) is reached from a shell
+        # alone, where every subject is one the caller can pass — so nothing is subtracted.
+        tool = served.get(command)
+        exposed = None if tool is None else tool.exposed(config)
+        if exposed is None:
+            provenance.reachable(None)
+        else:
+            provenance.reachable(exposed, command)
         args = parser.parse_args([*command.split(), *FILLED[command]])
         assert _one_answer(args) == 2, command
         said = capsys.readouterr().err
-        offered = [one for one in args.subjects if any(f[0] in exposed for f in one.flags)]
+        offered = [
+            one
+            for one in args.subjects
+            if exposed is None or any(f[0] in exposed for f in one.flags)
+        ]
         assert len(offered) <= count, command
         # The count in the sentence is the number of rows under it: *one of these (7)* over
         # four rows is a reader counting them to find out which figure is wrong.

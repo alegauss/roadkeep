@@ -208,6 +208,10 @@ FIELDS: dict[str, Composed] = {
     "lines": _address("how many lines a wrapped entry spans, so a rewrite replaces them all"),
     "replace": _address("the clause a narrow amend finds, matched against the body verbatim"),
     "spec": _address("which export shape is written, from a closed set of names"),
+    # RK1762. A sibling's name, the word a `<name>: <id>` dep spells: refused unless it is a
+    # word `[projects]` accepts, and refused on `add` where it is already declared.
+    "name": _address("the sibling a dep names, refused unless it is a word `[projects]` takes"),
+    "git": _address("the sibling's remote, fetched once and refused unless it answers"),
     # -- paths: a file, resolved and never written as prose -----------------------
     "path": _path("where a declared role's file goes, resolved against the project root"),
     "file": _path("the `[budgets]` entry `govern` is about, addressed as the config spells it"),
@@ -223,6 +227,14 @@ FIELDS: dict[str, Composed] = {
 #: each is here rather than a second dest name is that the CLI's own vocabulary is the
 #: caller's: `--why` is one flag a caller learns once, and which list it lands in is the verb.
 ELSEWHERE: dict[tuple[str, str], Composed] = {
+    # RK1762. A sibling's checkout and a revision of its remote: the same two dests mean a
+    # role's file and a pointer everywhere else, and here each is read before it lands.
+    ("project add", "path"): _path(
+        "the sibling's checkout, resolved against the root and refused unless it answers"
+    ),
+    ("project add", "ref"): _address(
+        "the revision of the sibling's remote that is read, fetched before it is written"
+    ),
     ("non-goal add", "why"): _schema(
         "a non-goal's reason, held to `[non_goals]`' own two numbers",
         "non-goal.why", "non-goal.shape",

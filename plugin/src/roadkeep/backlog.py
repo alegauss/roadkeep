@@ -995,7 +995,7 @@ def _read(root: Path) -> Backlog | str:
     checked out inside this repository would otherwise be answered by this project's ledger."""
     found = declares(root)
     if found is None:
-        return f"{root} declares no roadkeep project"
+        return f"{root} holds no roadkeep.toml"
     try:
         config = Config.load(found)
         sources = [found] + [config.path(role) for role in _READ_ROLES if config.on_disk(role)]

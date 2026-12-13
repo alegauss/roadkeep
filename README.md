@@ -228,7 +228,7 @@ The table below is **not written by hand**: `roadkeep export --readme` derives i
 
 | Block | Open | Shipped | Retired |
 | --- | --- | --- | --- |
-| A — The model (a task is data before it is a line) | 1 | 47 | 2 |
+| A — The model (a task is data before it is a line) | 1 | 48 | 2 |
 | B — Authoring (insert, never hand-edit) | 0 | 242 | 2 |
 | C — Query (consult without reading the file) | 0 | 207 | 7 |
 | D — The gate | 0 | 319 | 7 |
@@ -242,11 +242,11 @@ The table below is **not written by hand**: `roadkeep export --readme` derives i
 | L — Product sites on the package | 0 | 2 | 0 |
 | M — Codex integration (one engine, host-specific adapters) | 2 | 8 | 0 |
 | N — Branches (one backlog across parallel branches) | 0 | 7 | 0 |
-| **Total** | 3 | 1234 | 24 |
+| **Total** | 3 | 1235 | 24 |
 
 **Next ready:**
 
-- 📋 **RK1762** (deps: —) **Every project hand-writes the same sibling table in roadkeep.toml, and nothing writes or checks it** — One sibling used by four projects is four hand edits of machine-specific paths in committed files. → §RK1762
+- ⏳ **RK1762** (deps: —) **Every project hand-writes the same sibling table in roadkeep.toml, and nothing writes or checks it** — Serve project add, list and drop over MCP, which needs a raised tools.session ceiling, and a user-level file that only locates a path for a declared name. → §RK1762
 <!-- roadkeep:end -->
 
 Open work is in

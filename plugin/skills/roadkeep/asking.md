@@ -116,8 +116,10 @@ A bare `cost` is refused naming the five: they are five cadences, and privilegin
 make the others read as narrowings of it. **And `config` is the read about `roadkeep.toml` itself**:
 every table, key, TOML type and default this build accepts, with the sentence its source
 already carries and whether *this* project declared it — `config --table limits` for one,
-`config --table ""` for the top level. **And the boundary of that same question**: what this
-build *fixes* from its own corpus and no project may declare, with the reading it
+`config --table ""` for the top level. **`project list`** is its `[projects]` row read live:
+each sibling a `<name>: <id>` dep resolves against, and whether it answers here now;
+`project add <name> --path <dir>` declares one, checked first. **And the boundary of that
+same question**: what this build *fixes* from its own corpus and no project may declare, with the reading it
 follows — so *is this mine to set?* is answered rather than guessed. Reach for it before
 writing a key rather than after the refusal, and read the build it names: a key nothing
 declares is a typo, a key this copy predates is an upgrade, and the file cannot tell

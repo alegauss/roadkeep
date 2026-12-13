@@ -236,6 +236,8 @@ OUTLINED_WRITES: tuple[tuple[tuple[str, ...], str], ...] = (
 ELSEWHERE: dict[str, str] = {
     "export": "its answer is a projection's and carries no rows: what it says is which file it rewrote",
     "repair": "its rows are `lint`'s report run back, so the shape asserted here is the gate's and held there",
+    "project add": "it needs a second roadkeep project on disk to point at, which test_adopting builds and drives",
+    "project drop": "it removes what `project add` wrote, so it is driven beside that verb in test_adopting",
 }
 
 

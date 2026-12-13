@@ -3223,3 +3223,296 @@ def _grouped(reasons: Iterable[str]) -> tuple[tuple[str, int], ...]:
 def _ranked(counts: Mapping[str, int]) -> tuple[tuple[str, int], ...]:
     """Worst first, ties by name — a report read top-down has to start with the work."""
     return tuple(sorted(counts.items(), key=lambda pair: (-pair[1], pair[0])))
+
+
+# -- a sibling project, declared by a verb (RK1762) -----------------------------------
+
+
+#: A `[projects]` key TOML reads bare; any other name is written quoted, so `a.b` stays one
+#: sibling and never a table nested inside another.
+_BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+#: The refusal on a tree with no config, where there is no `[projects]` to write.
+_NO_TABLE = "this project declares no roadkeep.toml, so there is no [projects] to write: `init` scaffolds one"
+
+
+class SiblingDeclared(ValueError):
+    """`project add` on a name `[projects]` already declares (RK1762).
+
+    Refused rather than repointed, which is `declare`'s rule for a role: a second table for one
+    name is two answers where every dep expects one, and moving a checkout is a `drop` and an
+    `add` the caller makes on purpose.
+    """
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        super().__init__(
+            f"{name} is already a project [projects] declares — `project drop {name}` first "
+            f"to point it somewhere else"
+        )
+
+
+class NotASibling(ValueError):
+    """A target that answers as no roadkeep project, refused before anything is written."""
+
+    def __init__(self, name: str, said: str) -> None:
+        self.name = name
+        super().__init__(
+            f"{name} cannot be declared: {said} — a sibling is a project whose own "
+            f"roadkeep.toml and ledger answer, so a dep on it can be resolved"
+        )
+
+
+def _sibling_header(name: str) -> str:
+    return f"[projects.{name}]" if _BARE_KEY.match(name) else f'[projects."{name}"]'
+
+
+def _waiting_on(config: Config, name: str) -> int:
+    """How many open deps spell `<name>: …` — what declaring or dropping the name moves."""
+    from roadkeep.backlog import _SIBLING  # noqa: PLC0415 - RK260
+
+    if not config.on_disk("roadmap"):
+        return 0
+    return sum(
+        1
+        for entry in config.document("roadmap").entries
+        for dep in entry.task.deps
+        if (found := _SIBLING.match(dep.id)) is not None and found["name"] == name
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class SiblingWritten:
+    """What `project add` or `project drop` did to `roadkeep.toml` (RK1762)."""
+
+    name: str
+    #: `path = "…"` or `git = "…"` as written, empty on a drop.
+    spelled: tuple[str, ...]
+    config: Path
+    #: The prefix the target answered with, on an add; empty on a drop.
+    prefix: str = ""
+    #: The open deps naming this sibling, which this write made answer or stop answering.
+    waiting: int = 0
+    dropped: bool = False
+
+    def stated(self, config: Config) -> str:
+        if self.dropped:
+            rows = [f"dropped  [projects] {self.name}  {self.config.name}"]
+            if self.waiting:
+                rows.append(
+                    f"  deps     {self.waiting} open dep(s) spell `{self.name}: …` and now "
+                    f"resolve as nothing — `lint` names each as deps.sibling-undeclared"
+                )
+        else:
+            rows = [f"declared [projects] {self.name}  {self.config.name}"]
+            rows += [f"  {one}" for one in self.spelled]
+            rows.append(f"  answers  its own roadkeep.toml and ledger, prefix {self.prefix}")
+            if self.waiting:
+                rows.append(f"  deps     {self.waiting} open dep(s) here now resolve against it")
+        from roadkeep.rendering import _staging_rows  # noqa: PLC0415 - RK260
+
+        rows += _staging_rows([config.relative(self.config)])
+        return "\n".join(rows)
+
+    def payload(self, config: Config) -> dict[str, object]:
+        return {
+            "name": self.name,
+            "dropped": self.dropped,
+            "spelled": list(self.spelled),
+            "prefix": self.prefix or None,
+            "waiting": self.waiting,
+            "wrote": [config.relative(self.config)],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class SiblingRow:
+    """One declared sibling, and whether it answers on this machine now (RK1762)."""
+
+    name: str
+    path: str | None
+    git: str | None
+    ref: str | None
+    answers: bool
+    #: The prefix where it answers, else the reason it does not.
+    said: str
+
+
+@dataclass(frozen=True, slots=True)
+class Siblings:
+    """`project list`: every `[projects]` entry, answered offline (RK1762)."""
+
+    rows: tuple[SiblingRow, ...]
+
+    def stated(self, config: Config) -> str:
+        if not self.rows:
+            return (
+                "no sibling declared: [projects] is empty, so a dep spelled `<name>: <id>` "
+                "resolves against nothing"
+            )
+        out = []
+        for one in self.rows:
+            where = one.path or f"{one.git}{f' @ {one.ref}' if one.ref else ''}"
+            state = f"answers, prefix {one.said}" if one.answers else f"silent: {one.said}"
+            out.append(f"{one.name:<12} {where}  {state}")
+        return "\n".join(out)
+
+    def payload(self, config: Config) -> dict[str, object]:
+        return {
+            "projects": [
+                {
+                    "name": one.name,
+                    "path": one.path,
+                    "git": one.git,
+                    "ref": one.ref,
+                    "answers": one.answers,
+                    "prefix": one.said if one.answers else None,
+                    "reason": None if one.answers else one.said,
+                }
+                for one in self.rows
+            ]
+        }
+
+
+def _spelled_path(config: Config, target: Path) -> str:
+    """The path as the committed file should carry it: relative to the root where it can be."""
+    import os  # noqa: PLC0415 - one caller
+
+    try:
+        return os.path.relpath(target, config.root).replace("\\", "/")
+    except ValueError:
+        # Another drive on Windows: nothing relative names it, so the absolute path is the
+        # only spelling that resolves — and the user-level file (RK1762) is where it belongs.
+        return target.as_posix()
+
+
+def project_add(
+    config: Config,
+    name: str,
+    *,
+    path: str | None = None,
+    git: str | None = None,
+    ref: str | None = None,
+) -> SiblingWritten:
+    """Declare one sibling in `[projects]`, checked against the target first (RK1762).
+
+    The table every adopter wrote by hand, with a machine path in a committed file and no
+    check that the path answered. Here the target is read before the key lands — a checkout
+    must declare a roadkeep project, a remote is fetched once — so a sibling that would
+    resolve every dep as *no checkout* is refused rather than written.
+    """
+    from roadkeep.backlog import _sibling  # noqa: PLC0415 - RK260
+    from roadkeep.config import Sibling, _PROJECT_NAME  # noqa: PLC0415 - RK260
+
+    if config.source is None:
+        raise ValueError(_NO_TABLE)
+    if not _PROJECT_NAME.match(name):
+        raise ValueError(f"a sibling is named by a word a dep can spell, not {name!r}")
+    if (path is None) == (git is None):
+        raise ValueError("say where the sibling is: --path <dir> or --git <url>, one of them")
+    if ref is not None and git is None:
+        raise ValueError("--ref names a revision of a remote, and no --git is given")
+    if any(one.name == name for one in config.projects):
+        raise SiblingDeclared(name)
+    if path is not None:
+        target = config.locate(path).resolve()
+        if target == config.root.resolve():
+            raise NotASibling(name, "that path is this project")
+        spelled = (f"path = {_quote(_spelled_path(config, target))}",)
+        probe = Sibling(name=name, path=target)
+    else:
+        spelled = (f"git = {_quote(git or '')}",) + (
+            (f"ref = {_quote(ref)}",) if ref is not None else ()
+        )
+        probe = Sibling(name=name, git=git, ref=ref)
+    other = _sibling(probe)
+    if isinstance(other, str):
+        raise NotASibling(name, other)
+    text = config.source.read_text(encoding="utf-8")
+    block = "".join(f"{one}\n" for one in (_sibling_header(name), *spelled))
+    text = text.rstrip("\n") + "\n\n" + block if text.strip() else block
+    readable(text, config.root, config.source, f"declaring [projects] {name}")
+    config.source.write_text(text, encoding="utf-8", newline="")
+    return SiblingWritten(
+        name=name,
+        spelled=spelled,
+        config=config.source,
+        prefix=other.config.schema.prefix,
+        waiting=_waiting_on(config, name),
+    )
+
+
+def project_drop(config: Config, name: str) -> SiblingWritten:
+    """Take one sibling out of `[projects]`, in either of the two forms it may be written in.
+
+    A `[projects.<name>]` table goes whole, with the comment run directly above it — that run
+    is its argument, and left behind it would read as the next table's. A `name = "…"` row under
+    `[projects]` goes alone. Nothing else in the file moves.
+    """
+    if config.source is None:
+        raise ValueError(_NO_TABLE)
+    declared = [one.name for one in config.projects]
+    if name not in declared:
+        raise ValueError(
+            f"{name} is not a project [projects] declares"
+            + (f" (it declares: {', '.join(declared)})" if declared else " (it declares none)")
+        )
+    lines = config.source.read_text(encoding="utf-8").splitlines(keepends=True)
+    headers = {f"[projects.{name}]", f'[projects."{name}"]'}
+    start = next((i for i, one in enumerate(lines) if one.strip() in headers), None)
+    if start is not None:
+        stop = next(
+            (i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")),
+            len(lines),
+        )
+        while start > 0 and lines[start - 1].lstrip().startswith("#"):
+            start -= 1
+        del lines[start:stop]
+        # One blank line where the table was and no more: a removal that left two would be a
+        # reformat of somebody's file — and none at the end, where the table was the last.
+        while 0 < start < len(lines) and not lines[start].strip() and not lines[start - 1].strip():
+            del lines[start]
+        while lines and not lines[-1].strip():
+            lines.pop()
+    else:
+        inside = False
+        for index, one in enumerate(lines):
+            stripped = one.strip()
+            if stripped.startswith("["):
+                inside = stripped == "[projects]"
+            elif inside and "=" in stripped and stripped.split("=", 1)[0].strip().strip('"') == name:
+                del lines[index]
+                break
+    text = "".join(lines)
+    readable(text, config.root, config.source, f"dropping [projects] {name}")
+    config.source.write_text(text, encoding="utf-8", newline="")
+    return SiblingWritten(
+        name=name,
+        spelled=(),
+        config=config.source,
+        waiting=_waiting_on(config, name),
+        dropped=True,
+    )
+
+
+def project_list(config: Config) -> Siblings:
+    """Every declared sibling and whether it answers now — offline, so a remote nobody fetched
+    says so rather than costing a network call on a read."""
+    from roadkeep.backlog import _sibling, offline  # noqa: PLC0415 - RK260
+
+    rows: list[SiblingRow] = []
+    with offline():
+        for one in config.projects:
+            other = _sibling(one)
+            rows.append(
+                SiblingRow(
+                    name=one.name,
+                    path=None if one.path is None else _spelled_path(config, one.path),
+                    git=one.git,
+                    ref=one.ref,
+                    answers=not isinstance(other, str),
+                    said=other if isinstance(other, str) else other.config.schema.prefix,
+                )
+            )
+    return Siblings(rows=tuple(rows))

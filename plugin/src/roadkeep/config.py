@@ -702,6 +702,9 @@ PATH_ARGUMENTS: Mapping[str, Mapping[str, str]] = {
     # over MCP the caller's directory is not the tree `-C` selected, so the caller class would
     # put a role's file wherever the harness happened to launch this process.
     "declare": {"path": "project"},
+    # A sibling's checkout, named relative to this project (RK1762): the path is written into
+    # `[projects]` beside every other key there, which resolves against the config's root.
+    "project add": {"path": "project"},
     "section add": {"body_file": "caller"},
     "section amend": {"body_file": "caller"},
     "merge": {

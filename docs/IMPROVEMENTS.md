@@ -77,23 +77,23 @@ already written, not authorship.
 
 ### §RK1762 Declaring a sibling is a verb, once per machine
 
-**Where it happened.** Four projects on one machine (a design-system parent, two sites,
-and products they depend on) all name the same two siblings, `turing` and `dumont`. Each
-one needs its own hand-written `[projects.turing]` table in `roadkeep.toml`, and the
+**Where it happened.** Four projects on one machine name the same two siblings, and the
 products live in version worktrees behind a `latest` junction, so the path is
-machine-specific while the file is committed. No verb writes the table, so the agent
-hand-edits the config.
+machine-specific while the file is committed.
 
-**What it should do.**
-- A verb, `roadkeep project add <name> (--path P | --git URL [--ref R])`, plus `project list` and `project drop <name>`. It writes the table, a path relative to the root, checks that the target is a roadkeep project (its `roadkeep.toml` and ledger answer, with its prefix), and refuses a name already declared. `project list` shows whether each sibling answers now.
-- A user-level file (`~/.roadkeep/projects.toml`) that only **locates**: a `path` for a name the committed `[projects]` declares, ideally with `git`. It never declares a name, or `lint` and every dep would answer differently on the author's machine and in CI. `project list` says which file gave each path.
-- `config` and `describe` show the merged view.
+**Landed.** `project add|list|drop` on the CLI: the table written and read by a verb,
+the target checked before the key lands, the path relative to the root.
 
-**Test.** `project add` round-trips through the config parser; a refused target writes
-nothing; a declared `git` sibling resolves through the user file's path offline; a name
+**Left.**
+- Serve the three over MCP. The session sits 42 units under `[tools] session`, so this is
+  a `govern tools.session` decision with its reason, not a quiet raise.
+- A user-level file (`~/.roadkeep/projects.toml`) that only **locates**: a `path` for a
+  name the committed `[projects]` declares, ideally with `git`. It never declares a name,
+  or `lint` and every dep would answer differently on the author's machine and in CI.
+  `project list` says which file gave each path; `config` shows the merged view.
+
+**Test.** A declared `git` sibling resolves through the user file's path offline; a name
 only the user file holds stays undeclared.
-
-RK1761 made the missing table visible; this makes it one command.
 
 ## Block B — Authoring
 

@@ -94,6 +94,9 @@ QUESTIONS: tuple[Question, ...] = (
     # RK1270. The one read whose subject is `roadkeep.toml`, which every other rule here is
     # read out of and which nothing printed the shape of.
     Question("what may roadkeep.toml declare, and what did this project declare", ("config",)),
+    # RK1762. Which other repositories a `<name>: <id>` dep resolves against, and whether each
+    # one answers on this machine — the table every adopter wrote and nothing read back.
+    Question("which sibling projects do deps here resolve against, and do they answer", ("project", "list")),
     Question("what does this rationale section say, and what does it cost", ("section", "show", "RK1")),
     # RK1310. The direction a pointer does not go: an id resolves to a section and nothing
     # resolved a sentence to one, so a caller holding only the text looped through the read

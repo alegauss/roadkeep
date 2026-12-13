@@ -39,6 +39,9 @@ from roadkeep.adopting import (
     answered_argv,
     declare,
     init,
+    project_add,
+    project_drop,
+    project_list,
     questions,
     relocate,
 )
@@ -89,6 +92,9 @@ ABOUT_THIS_TOOL = ("report", "replay", "capture filed", "capture sweep")
 ABOUT_THE_WIRING = (
     "init",
     "declare",
+    "project add",
+    "project list",
+    "project drop",
     "adopt",
     "install",
     "uninstall",
@@ -249,6 +255,21 @@ def _wired(created: Created, args: argparse.Namespace) -> Result | int:
         {**created.payload(args.directory), **payload},
         "\n".join([created.stated(), *said]),
     )
+
+
+def _project(config: Config, args: argparse.Namespace) -> Result | int:
+    """`project add|list|drop` — `[projects]` written and read by a verb (RK1762)."""
+    try:
+        if args.action == "list":
+            return answered(project_list(config), config=config)
+        if args.action == "drop":
+            return answered(project_drop(config, args.name), config=config)
+        return answered(
+            project_add(config, args.name, path=args.path, git=args.git, ref=args.ref),
+            config=config,
+        )
+    except (ValueError, OSError) as error:
+        return _refused(error)
 
 
 def _declare(config: Config, args: argparse.Namespace) -> Result | int:
@@ -1145,6 +1166,59 @@ def declare_wiring(subcommands: argparse._SubParsersAction) -> None:
     # two acts refuse below rather than run against `Config.default` — writing a role into a
     # file this build could not read is the half-landed state `declare` already refuses.
     declare_parser.set_defaults(handler=_declare, tolerates_config_error=True)
+
+    project_parser = subcommands.add_parser(
+        "project",
+        help="declare, list or drop a sibling project a `<name>: <id>` dep resolves against",
+        description=(
+            "Write `[projects]` by a verb (RK1762): the table a dep spelled `<name>: <id>` is "
+            "answered through, which every adopter wrote by hand. `add` reads the target "
+            "first — a checkout must hold its own roadkeep.toml, a remote is fetched once — "
+            "and refuses one that would answer nothing; `list` says whether each answers "
+            "now, offline; `drop` takes one out with the comments above it."
+        ),
+    )
+    siblings = project_parser.add_subparsers(dest="action", required=True)
+    sibling_add = siblings.add_parser(
+        "add",
+        help="declare one sibling, checked against its own roadkeep.toml first",
+        description=(
+            "Append a `[projects.<name>]` table naming a checkout or a remote. The path is "
+            "written relative to this project's root, so the committed file carries no "
+            "machine's home directory where a relative one reaches it."
+        ),
+    )
+    sibling_add.add_argument("name", help="the word a dep spells before the colon")
+    sibling_add.add_argument("--path", help="the sibling's checkout, project-relative")
+    sibling_add.add_argument("--git", help="the sibling's remote, fetched shallow into the cache")
+    sibling_add.add_argument("--ref", help="the revision of --git to read (default: its HEAD)")
+    sibling_add.add_argument("--json", action="store_true", help=_JSON_HELP)
+    answers(
+        sibling_add,
+        ("path", "names a checkout on this machine"),
+        ("git", "names a remote any machine can fetch"),
+        required="a sibling is read from somewhere: a checkout or a remote, one of them",
+    )
+    narrows(sibling_add, "ref", "git")
+    sibling_add.set_defaults(handler=_project)
+    sibling_list = siblings.add_parser(
+        "list",
+        help="every declared sibling, and whether it answers on this machine now",
+        description="Read offline: a remote nothing has fetched says so instead of fetching.",
+    )
+    sibling_list.add_argument("--json", action="store_true", help=_JSON_HELP)
+    sibling_list.set_defaults(handler=_project, reads_only=True)
+    sibling_drop = siblings.add_parser(
+        "drop",
+        help="take one sibling out of [projects], with the comments above it",
+        description=(
+            "Remove a `[projects.<name>]` table or a `name = \"…\"` row. The open deps that "
+            "spelled it are counted in the answer, since each now resolves as nothing."
+        ),
+    )
+    sibling_drop.add_argument("name", help="the sibling, as [projects] names it")
+    sibling_drop.add_argument("--json", action="store_true", help=_JSON_HELP)
+    sibling_drop.set_defaults(handler=_project)
 
     adopt_parser = subcommands.add_parser(
         "adopt",
