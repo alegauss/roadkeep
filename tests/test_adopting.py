@@ -3528,3 +3528,48 @@ def test_project_list_says_whether_each_sibling_answers(tmp_path, capsys):
     assert main(["-C", str(here), "project", "list", "--json"]) == EXIT_OK
     (row,) = json.loads(capsys.readouterr().out)["projects"]
     assert not row["answers"] and row["reason"]
+
+
+def _user_file(monkeypatch, tmp_path: Path, body: str) -> None:
+    """The user-level file, under a home this test owns rather than the machine's."""
+    found = tmp_path / "home" / ".roadkeep" / "projects.toml"
+    found.parent.mkdir(parents=True)
+    found.write_text(body, encoding="utf-8")
+    monkeypatch.setattr("roadkeep.backlog.user_projects", lambda: found)
+
+
+def test_a_declared_remote_resolves_through_the_user_files_checkout_offline(
+    tmp_path, monkeypatch, capsys
+):
+    """RK1762: the committed file names the remote, any machine's answer; this machine's
+    checkout comes from the user file, and nothing is fetched to answer."""
+    from roadkeep.backlog import Backlog, offline
+
+    here, turing = _pair(tmp_path)
+    with (here / "roadkeep.toml").open("a", encoding="utf-8") as handle:
+        handle.write('\n[projects.turing]\ngit = "https://example.invalid/turing.git"\n')
+    _user_file(monkeypatch, tmp_path, f'[projects.turing]\npath = "{turing.as_posix()}"\n')
+    config = Config.discover(here)
+    with offline():
+        backlog = Backlog.load(config)
+        from roadkeep.kernel.schema import Dep
+
+        answer = backlog.resolve_dep(Dep("turing: T1"))
+    assert "not fetched" not in answer.detail and answer.detail.startswith("turing: ")
+    capsys.readouterr()
+    assert main(["-C", str(here), "project", "list", "--json"]) == EXIT_OK
+    (row,) = json.loads(capsys.readouterr().out)["projects"]
+    assert row["answers"] and row["located"] == "~/.roadkeep/projects.toml"
+
+
+def test_a_name_only_the_user_file_holds_stays_undeclared(tmp_path, monkeypatch, capsys):
+    from roadkeep.backlog import undeclared_sibling
+    from roadkeep.kernel.schema import Dep
+
+    here, turing = _pair(tmp_path)
+    _user_file(monkeypatch, tmp_path, f'[projects.turing]\npath = "{turing.as_posix()}"\n')
+    assert undeclared_sibling(Config.discover(here), Dep("turing: T1")) == "turing"
+    capsys.readouterr()
+    assert main(["-C", str(here), "project", "list", "--json"]) == EXIT_OK
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["projects"] == [] and answer["ignored"] == ["turing"]

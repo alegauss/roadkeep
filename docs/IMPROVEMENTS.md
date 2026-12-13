@@ -77,23 +77,15 @@ already written, not authorship.
 
 ### §RK1762 Declaring a sibling is a verb, once per machine
 
-**Where it happened.** Four projects on one machine name the same two siblings, and the
-products live in version worktrees behind a `latest` junction, so the path is
-machine-specific while the file is committed.
+**Landed.** `project add|list|drop` on the CLI, and `~/.roadkeep/projects.toml`, which
+only locates a checkout for a name the committed `[projects]` declares.
 
-**Landed.** `project add|list|drop` on the CLI: the table written and read by a verb,
-the target checked before the key lands, the path relative to the root.
+**Left: serving the three over MCP.** The session sits 42 units under `[tools] session`
+and three tools cost about 2,400, so this is `govern tools.session` with a `--because`,
+or one tool taking the action as an argument. `declare`'s parser records the stance
+against raising the ceiling for a verb, which is why this waits on a person.
 
-**Left.**
-- Serve the three over MCP. The session sits 42 units under `[tools] session`, so this is
-  a `govern tools.session` decision with its reason, not a quiet raise.
-- A user-level file (`~/.roadkeep/projects.toml`) that only **locates**: a `path` for a
-  name the committed `[projects]` declares, ideally with `git`. It never declares a name,
-  or `lint` and every dep would answer differently on the author's machine and in CI.
-  `project list` says which file gave each path; `config` shows the merged view.
-
-**Test.** A declared `git` sibling resolves through the user file's path offline; a name
-only the user file holds stays undeclared.
+**Test.** Each tool reaches the CLI's handler; `cost --tools` stays within the ceiling.
 
 ## Block B — Authoring
 

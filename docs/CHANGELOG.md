@@ -60,7 +60,7 @@
 - ✅ **RK1723** **A line filed from another project reads exactly like one filed at home** — An add from another governed project writes (from: <project>) on the line; list --foreign lists those lines, and amend --reviewed drops the clause.
   checked **A foreign line says where it came from until reviewed** An add from a second governed project writes the from clause and one from inside writes none; foreign lists it until reviewed; it survives amend and ship.
 - ✅ **RK1761** **A sibling-shaped dep whose name [projects] does not declare reads as free text, with no remedy** — A sibling dep on an undeclared name now names its [projects] table in deps and pick; lint files deps.sibling-undeclared once per name; add and amend warn.
-- ✅ **RK1762 (project add, list and drop)** **Every project hand-writes the same sibling table in roadkeep.toml, and nothing writes or checks it** — project add, list and drop write and read [projects] from the CLI, checking the target answers before a key lands and keeping the file byte-identical across add then drop.
+- ✅ **RK1762 (CLI verbs and user-level checkout file)** **Every project hand-writes the same sibling table in roadkeep.toml, and nothing writes or checks it** — project add, list and drop write [projects]; a user-level projects.toml locates a checkout for a declared name, and project list names its source.
 
 ## Block B — Authoring
 

@@ -3337,6 +3337,9 @@ class SiblingRow:
     answers: bool
     #: The prefix where it answers, else the reason it does not.
     said: str
+    #: Which file gave the checkout that answered: `roadkeep.toml`, the user-level file, or
+    #: empty where neither did and the remote is what is read (RK1762).
+    located: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -3344,19 +3347,37 @@ class Siblings:
     """`project list`: every `[projects]` entry, answered offline (RK1762)."""
 
     rows: tuple[SiblingRow, ...]
+    #: Names the user-level file locates that `[projects]` does not declare, read never.
+    ignored: tuple[str, ...] = ()
+    #: Why the user-level file could not be read, where it could not.
+    unread: str = ""
 
     def stated(self, config: Config) -> str:
+        notes = []
+        if self.ignored:
+            # Said, because a path written there and read nowhere is a sibling somebody
+            # believes is declared — and only the committed table may declare one.
+            notes.append(
+                f"ignored  {', '.join(self.ignored)}: the user file locates them and "
+                f"[projects] declares none of them"
+            )
+        if self.unread:
+            notes.append(f"unread   {self.unread}")
         if not self.rows:
-            return (
-                "no sibling declared: [projects] is empty, so a dep spelled `<name>: <id>` "
-                "resolves against nothing"
+            return "\n".join(
+                [
+                    "no sibling declared: [projects] is empty, so a dep spelled `<name>: <id>` "
+                    "resolves against nothing",
+                    *notes,
+                ]
             )
         out = []
         for one in self.rows:
             where = one.path or f"{one.git}{f' @ {one.ref}' if one.ref else ''}"
             state = f"answers, prefix {one.said}" if one.answers else f"silent: {one.said}"
-            out.append(f"{one.name:<12} {where}  {state}")
-        return "\n".join(out)
+            via = f"  (checkout from {one.located})" if one.located else ""
+            out.append(f"{one.name:<12} {where}  {state}{via}")
+        return "\n".join(out + notes)
 
     def payload(self, config: Config) -> dict[str, object]:
         return {
@@ -3369,9 +3390,12 @@ class Siblings:
                     "answers": one.answers,
                     "prefix": one.said if one.answers else None,
                     "reason": None if one.answers else one.said,
+                    "located": one.located or None,
                 }
                 for one in self.rows
-            ]
+            ],
+            "ignored": list(self.ignored),
+            "unread": self.unread or None,
         }
 
 
@@ -3499,12 +3523,21 @@ def project_drop(config: Config, name: str) -> SiblingWritten:
 def project_list(config: Config) -> Siblings:
     """Every declared sibling and whether it answers now — offline, so a remote nobody fetched
     says so rather than costing a network call on a read."""
-    from roadkeep.backlog import _sibling, offline  # noqa: PLC0415 - RK260
+    from roadkeep.backlog import _sibling, located, offline  # noqa: PLC0415 - RK260
 
+    local, unread = located()
     rows: list[SiblingRow] = []
     with offline():
         for one in config.projects:
             other = _sibling(one)
+            here = local.get(one.name)
+            source = (
+                "roadkeep.toml"
+                if one.path is not None and one.path.is_dir()
+                else "~/.roadkeep/projects.toml"
+                if here is not None and here.is_dir()
+                else ""
+            )
             rows.append(
                 SiblingRow(
                     name=one.name,
@@ -3513,6 +3546,12 @@ def project_list(config: Config) -> Siblings:
                     ref=one.ref,
                     answers=not isinstance(other, str),
                     said=other if isinstance(other, str) else other.config.schema.prefix,
+                    located=source,
                 )
             )
-    return Siblings(rows=tuple(rows))
+    declared = {one.name for one in config.projects}
+    return Siblings(
+        rows=tuple(rows),
+        ignored=tuple(sorted(name for name in local if name not in declared)),
+        unread=unread,
+    )

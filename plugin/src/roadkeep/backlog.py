@@ -977,6 +977,12 @@ def _sibling(declared: Sibling) -> Backlog | str:
     """
     if declared.path is not None and declared.path.is_dir():
         return _read(declared.path)
+    # This machine's checkout of a name the project declares (RK1762), from the user-level
+    # file — after the committed path, which is the project's own statement, and before the
+    # remote, which is the network.
+    local = located()[0].get(declared.name)
+    if local is not None and local.is_dir():
+        return _read(local)
     if declared.git is None:
         return f"no checkout at {declared.path}"
     if _OFFLINE[0]:
@@ -988,6 +994,52 @@ def _sibling(declared: Sibling) -> Backlog | str:
         return f"not fetched from {declared.git}: this read never reaches the network"
     fetched = _fetch(declared.git, declared.ref or "")
     return _read(fetched) if isinstance(fetched, Path) else fetched
+
+
+def user_projects() -> Path:
+    """The user-level file that locates siblings on this machine (RK1762)."""
+    return Path.home() / ".roadkeep" / "projects.toml"
+
+
+def located() -> tuple[dict[str, Path], str]:
+    """Each name the user-level file gives a checkout for, and why it gave none if unreadable.
+
+    **It only locates** (RK1762). A committed `roadkeep.toml` declares which siblings exist —
+    so `lint` and every dep answer the same in CI as on the author's machine — and this file
+    says where one of them is checked out here, which is the one fact that is the machine's
+    and not the project's. A name the project does not declare is never read from here.
+
+    Same keys as `[projects]`, and only `path` is taken; relative paths are the home
+    directory's. Read per call: a file that changes mid-session is a checkout moved.
+    """
+    import tomllib  # noqa: PLC0415 - one caller
+
+    try:
+        # `Path.home()` raises where no home is set — a CI step run under `env -i` — and that
+        # machine has no user file either (provenance's own reading of the same call).
+        found = user_projects()
+    except RuntimeError:
+        return {}, ""
+    try:
+        if not found.is_file():
+            return {}, ""
+        table = tomllib.loads(found.read_text(encoding="utf-8")).get("projects", {})
+    except (OSError, ValueError) as broken:
+        return {}, f"{found} could not be read ({str(broken).splitlines()[0]})"
+    return _checkouts(table), ""
+
+
+def _checkouts(table: object) -> dict[str, Path]:
+    """The `path` each name in a `[projects]`-shaped table gives, home-relative where relative."""
+    out: dict[str, Path] = {}
+    if not isinstance(table, dict):
+        return out
+    for name, value in table.items():
+        raw = value.get("path") if isinstance(value, dict) else value
+        if isinstance(raw, str) and raw.strip():
+            path = Path(raw).expanduser()
+            out[name] = path if path.is_absolute() else Path.home() / path
+    return out
 
 
 def _read(root: Path) -> Backlog | str:

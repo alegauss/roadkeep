@@ -243,10 +243,6 @@ The table below is **not written by hand**: `roadkeep export --readme` derives i
 | M — Codex integration (one engine, host-specific adapters) | 2 | 8 | 0 |
 | N — Branches (one backlog across parallel branches) | 0 | 7 | 0 |
 | **Total** | 3 | 1235 | 24 |
-
-**Next ready:**
-
-- ⏳ **RK1762** (deps: —) **Every project hand-writes the same sibling table in roadkeep.toml, and nothing writes or checks it** — Serve project add, list and drop over MCP, which needs a raised tools.session ceiling, and a user-level file that only locates a path for a declared name. → §RK1762
 <!-- roadkeep:end -->
 
 Open work is in
